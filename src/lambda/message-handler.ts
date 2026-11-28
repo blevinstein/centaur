@@ -1,5 +1,5 @@
 import { emoji, type Logger, type Message, type Thread } from "chat";
-import { threadKey } from "../thread-key.js";
+import { buildDispatchPayload } from "../dispatch-payload.js";
 import type { AccessResolver } from "./access.js";
 import type { AccessKind } from "./access-entries.js";
 import type { AccessRequester } from "./access-requests.js";
@@ -25,12 +25,11 @@ export const dispatchMessage = (
   threadId: string,
   messageId: string,
 ) =>
-  dispatcher.dispatch(bot.repo, DISPATCH_EVENT_TYPE, {
-    bot: bot.name,
-    thread_id: threadId,
-    thread_key: threadKey(bot.name, threadId),
-    message_id: messageId,
-  });
+  dispatcher.dispatch(
+    bot.repo,
+    DISPATCH_EVENT_TYPE,
+    buildDispatchPayload(bot.name, threadId, messageId),
+  );
 
 export const REFUSAL_TEXT = "Sorry, you aren't enrolled to talk to me.";
 export const ATTACHMENT_FAILURE_TEXT =

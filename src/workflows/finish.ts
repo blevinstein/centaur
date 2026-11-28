@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { z } from "zod";
+import { dispatchPayload } from "../dispatch-payload.js";
 import type { OutboundFile } from "../poster-contract.js";
 import { threadKey } from "../thread-key.js";
 import type { PosterClient, ThreadStore } from "./aws.js";
@@ -7,7 +8,7 @@ import { threadBranch } from "./branch-name.js";
 import { cleanBody, cleanTitle } from "./clean-text.js";
 import { approvalsRequest } from "./mcp-approval.js";
 import { readOutboundFiles } from "./outbound-files.js";
-import { dispatchPayload, type StartTarget, type TurnState } from "./prepare.js";
+import type { StartTarget, TurnState } from "./prepare.js";
 import { replyFields } from "./prompt.js";
 import { pullRequestDetails } from "./pull-request.js";
 import type { PullRequestWriter } from "./pull-request-comments.js";

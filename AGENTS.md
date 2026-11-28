@@ -61,7 +61,7 @@
 - The receiver's `ParameterStore` is wrapped by `createCachedParameterStore`
   (`src/lambda/cached-parameters.ts`, 30s). `getByPath` and admin-claim reads are deliberately
   uncached; the poster and register paths use the raw store.
-- The dispatch payload carries `thread_key` (`src/thread-key.ts`, the 12-hex hash of bot and thread
+- The dispatch payload is defined once in `src/dispatch-payload.ts` (`dispatchPayload`, `buildDispatchPayload`), used by the Lambda and the runner. It carries `thread_key` (`src/thread-key.ts`, the 12-hex hash of bot and thread
   ID), which the PR branch uses instead of raw thread IDs. A new public
   name that would embed a thread ID must use `threadKey`, and a payload change must also update
   `centaur-turn.yml`, the template in `docs/workflows.md`, and `docs/plan.md`.

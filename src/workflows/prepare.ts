@@ -1,18 +1,16 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { basename, join, relative } from "node:path";
-import { z } from "zod";
 import {
   type CentaurConfig,
   type ContextPolicy,
   type Platform,
   PROVIDER_SETTINGS,
   platformSettings,
-  slug,
   threadPlatform,
 } from "../config/index.js";
+import { dispatchPayload } from "../dispatch-payload.js";
 import { CHAT_SERVER_NAME } from "../mcp/server-config.js";
 import type { ChatMessage } from "../poster-contract.js";
-import { selfIdentitySchema } from "../self-identity.js";
 import { threadKey } from "../thread-key.js";
 import {
   type AttachmentDownloader,
@@ -95,14 +93,6 @@ const USER_SETTING_SOURCES = "--setting-sources user";
 const CONSUMER_SKILLS_DIR = ".claude/skills";
 const NEW_THREAD_ACK = "Started a new thread.";
 const NEW_THREAD_OPENING = "Fresh thread. What would you like to do?";
-
-export const dispatchPayload = z.object({
-  bot: slug,
-  thread_id: z.string().min(1),
-  message_id: z.string().min(1).optional(),
-  /** Absent from older receivers; a malformed value is ignored rather than failing the turn. */
-  self: selfIdentitySchema.optional().catch(undefined),
-});
 
 export type StartTarget =
   | { destination: string; platform: Platform; thread?: "persistent" }
