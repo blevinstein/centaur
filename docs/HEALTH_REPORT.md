@@ -42,7 +42,7 @@ from that.
 | Testing | minor issues | 4 low, 1 info | 2026-11-26 |
 | Build & CI | minor issues | 1 medium, 4 low, 1 info | 2026-11-26 |
 | Dependencies | healthy | 3 info | 2026-11-26 |
-| Docs & DX | minor issues | 1 medium, 6 low | 2026-11-26 |
+| Docs & DX | minor issues | 1 medium, 1 low | 2026-11-26 |
 
 ## Triage
 
@@ -64,7 +64,7 @@ findings are grouped at the end. Fixed and wontfix findings are listed in each a
 | REL-009, 011, 013, REL-015..019 | low | Small races, unbounded reads and loops, no alarms | S-M | open | fix |
 | ARCH-008, CODE-006, 008, 009 | low | Bundle check by hand, duplicated shapes and literals, type holes | S | open | fix |
 | TEST-008..011 | low | Scripted chats, Docker for every run, local harnesses | S-M | open | fix |
-| DOCS-008, 009, 011..014 | low | Doc gaps and stale references, `AGENTS.md` duplication | S | open | fix |
+| DOCS-011 | low | `AGENTS.md` repeats rules and is hard to navigate | M | open | fix |
 | CI-005, 006, 011 | low | Rollback zip expiry, no tags, redeploy of older commits | S | open | fix |
 
 "Next step" is one of: fix, investigate, decide (needs a human call), monitor.
