@@ -37,7 +37,7 @@
   `src/cli/parameter-store.ts`; tests use `test/helpers/fake-parameter-store.ts`. The SSM parameter
   layout is in `docs/plan.md`. Never accept secrets as flags.
 - `yarn bundle:lambda` builds the Lambda to `dist/lambda/index.mjs`; `scripts/deploy.sh`
-  (`yarn deploy-prod`) bundles, uploads and deploys the stack (see `docs/deploy.md`). Pushes to
+  (`yarn deploy-prod`; `scripts/package-lambda.sh` does the bundling) bundles, uploads and deploys the stack (see `docs/deploy.md`). Pushes to
   `main` deploy through `.github/workflows/deploy.yml`; changes to `infra/` that touch `DeployPolicy`
   or `DeployRole` need a manual deploy first. `scripts/setup-cd.sh` does the one-time GitHub setup.
   A template change to any IAM role property (including Description) needs permissions the CD deploy role may lack: check DeployPolicy first or deploy by hand.

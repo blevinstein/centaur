@@ -48,7 +48,8 @@ Likewise `DispatchFailureNoticeMinutes=0` disables the dispatch failure notice (
 
 The script:
 
-1. Runs `yarn bundle:lambda` (esbuild bundles `src/lambda/handler.ts` and its dependencies into
+1. Runs `scripts/package-lambda.sh` unless `--zip FILE` supplies a prebuilt zip (the CD workflow
+   does). It runs `yarn bundle:lambda` (esbuild bundles `src/lambda/handler.ts` and its dependencies into
    `dist/lambda/index.mjs`), zips it together with `infra/mcp-policy.cedar` when that file exists
    (the global MCP policy; see [mcp.md](mcp.md#operator-policy)), and names it `centaur/lambda-<sha256-prefix>.zip`. The
    content-addressed key makes each code change a new key, so the function updates.
@@ -133,17 +134,26 @@ docs-only push is checked once too); the `deploy` job runs only if it passes.
 `.github/dependabot.yml` opens weekly, grouped update PRs for npm and GitHub Actions. Merging one
 deploys, so review them like any other change; they are not auto-merged.
 
+Two jobs follow `verify`, so no third-party code runs where the OIDC token is reachable:
+
+- `build` has no `id-token` permission or secrets. It installs with `--mode=skip-build` (no
+  dependency install scripts), runs `scripts/package-lambda.sh` and uploads `lambda.zip` as a
+  workflow artifact. It also records the commit SHA it built.
+- `deploy` installs no dependencies and runs none of the repository's JavaScript. It checks out
+  that SHA, downloads `lambda.zip` and runs `scripts/deploy.sh --zip lambda.zip`, which needs only
+  the AWS CLI, `jq` and `zip`.
+
 The `deploy` job:
 
 1. Runs in the GitHub `production` environment, one at a time (`concurrency: deploy-prod`, queued
    rather than cancelled).
-2. Refuses a commit that is not an ancestor of `origin/main`, so a dispatch cannot deploy an
+2. Checks out the SHA that `build` built and refuses it if it is not an ancestor of `origin/main`, so a dispatch cannot deploy an
    unmerged branch.
 3. Assumes `DeployRole` through GitHub OIDC (repository variable `DEPLOY_ROLE_ARN`, region from
    `CENTAUR_AWS_REGION`).
 4. Writes the repository secret `DEPLOY_PARAMETERS` (the contents of `parameters-prod.json`) to a
-   mode 600 `parameters-prod.json`, masks its longer values, runs `yarn deploy-prod` and deletes the
-   file.
+   mode 600 `parameters-prod.json`, masks its longer values, runs `scripts/deploy.sh` with the
+   built zip and deletes the file.
 
 Bots that push to `main` with `GITHUB_TOKEN` do not trigger it, so only pushes by people (and
 merges) deploy. To redeploy or roll back, run the `Deploy` workflow with `ref` set to a commit,
