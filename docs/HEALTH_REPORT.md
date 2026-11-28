@@ -59,7 +59,7 @@ findings are grouped at the end. Fixed and wontfix findings are listed in each a
 | CI-002 | medium | `main` ruleset has no required status check | S | in-progress | decide |
 | REL-006 | medium | `finish` writes the processed marker after posting the reply, unguarded | S | partly done | fix |
 | SEC-007 | medium | Inspection role is broader than read-only inspection needs | S | open (documented) | decide |
-| SEC-006 | medium | Post-agent git steps trust agent-writable state | S | open | fix |
+| SEC-006 | medium | Post-agent git steps trust agent-writable state | S | partly done | fix |
 | SEC-019 | medium | Tool-gate policy, hook settings and entry script are agent-writable (suspicion) | S | open | investigate |
 | ARCH-007 | medium | Lambda `register` parses the full config schema | S | open | fix |
 | DOCS-004 | medium | `TODO.md` and Beads both claim to be the tracker | M | open | decide |
@@ -181,14 +181,20 @@ Detail for every open finding in this area is in the private addendum.
 #### SEC-006: Post-agent git steps trust agent-writable state
 
 - **Severity / confidence / effort:** medium / likely / S
-- **Status:** open (first seen 2026-11-26, last verified 2026-11-26)
-- **Evidence:** `src/workflows/push.ts:14-67` and `src/workflows/transplant.ts:48-101` run plain
-  `git` in the workspace with no hardening flags; nothing under `src/workflows` sets `core.hooksPath`
-  or disables repository config.
+- **Status:** partly done (first seen 2026-11-26, last verified 2026-11-28): every post-agent git
+  call (`push.ts`, `transplant.ts`, `thread-branch.ts`, `config-file.ts`) goes through `gitIn`.
+- **Evidence:** `gitIn` in `src/workflows/push.ts` overrides hooks (`core.hooksPath=/dev/null`),
+  fsmonitor, ssh command, credential helpers, signing, pager, editor and `ext::` transports on the
+  command line, drops every `GIT_*` environment variable, and diffs pass `--no-ext-diff` and
+  `--no-textconv`. `test/push-hardening.test.ts` plants each of these in real repositories and
+  asserts none runs.
+- **Remaining gap:** repository config stays enabled because the checkout stores the push
+  credential through an include, so a `filter.<name>.clean` driver selected by a `.gitattributes`
+  file can still run during `git add`, and `git` itself still runs next to agent-written files. The
+  full fix is the job split.
 - **Impact:** code the agent plants could run in the trusted finish steps.
-- **Recommendation:** harden the git invocations now; the full fix is the job split.
-- **Tracking:** overlaps `centaur-9af.7`; see also SEC-016 and SEC-019, which have the same root
-  cause.
+- **Tracking:** the full fix is `centaur-9af.7`; see also SEC-016 and SEC-019, which have the same
+  root cause.
 
 #### SEC-007: Inspection role is broader than read-only inspection needs
 

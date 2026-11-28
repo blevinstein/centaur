@@ -7,6 +7,7 @@ import {
   parseCentaurConfig,
 } from "../config/index.js";
 import { type Exec, execCommand } from "./aws.js";
+import { gitIn } from "./push.js";
 
 export const CONFIG_FILES = [".centaur/config.yml", ".centaur.yml"] as const;
 
@@ -105,7 +106,7 @@ export function parseConfigOrThrow(text: string): CentaurConfig {
 }
 
 const inGitRepository = (base: string, exec: Exec) =>
-  exec("git", ["-C", base, "rev-parse", "--git-dir"]).then(
+  gitIn(base, exec)("rev-parse", "--git-dir").then(
     () => true,
     () => false,
   );
@@ -114,7 +115,7 @@ const committedConfigText = async (base: string, root: string, exec: Exec) => {
   if (!isRepoRelativePath(root)) throw new Error(`Invalid Centaur root "${root}"`);
   const texts = await Promise.all(
     CONFIG_FILES.map((file) =>
-      exec("git", ["-C", base, "show", `HEAD:./${posix.join(root, file)}`]).catch(() => undefined),
+      gitIn(base, exec)("show", `HEAD:./${posix.join(root, file)}`).catch(() => undefined),
     ),
   );
   const found = texts.filter((text) => text !== undefined);

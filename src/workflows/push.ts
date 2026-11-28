@@ -6,6 +6,7 @@ export const BOT_IDENTITY = [
   "-c",
   "user.email=41898282+github-actions[bot]@users.noreply.github.com",
 ];
+export const NO_DIFF_DRIVERS = ["--no-ext-diff", "--no-textconv"];
 export const NEVER_COMMITTED = [".centaur-turn", ".centaur-trusted"];
 
 const NEUTRALIZED_CONFIG = [
@@ -14,24 +15,32 @@ const NEUTRALIZED_CONFIG = [
   "core.sshCommand=ssh",
   "credential.helper=",
   "commit.gpgsign=false",
+  "gpg.program=false",
+  "core.editor=true",
+  "core.pager=cat",
+  "protocol.ext.allow=never",
 ];
+
+/** The environment minus every `GIT_*` variable, which could redirect git's directories, config, ssh command or external diff. */
+const gitEnvironment = (): NodeJS.ProcessEnv =>
+  Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_")));
 
 /**
  * Runs `git` in `directory` with the config an agent can plant in the workspace's `.git/config`
- * (hooks, fsmonitor, ssh command, credential helpers, signing) overridden on the command line,
+ * (hooks, fsmonitor, ssh command, credential helpers, signing, pager, editor) overridden on the command line,
  * which outranks every config file, included ones too. Includes stay enabled because the checkout
- * stores the push credential through one. Every git call that runs with the push-time token goes
- * through this.
+ * stores the push credential through one. `GIT_*` environment variables are dropped. Every git call
+ * in the trusted steps that follow the agent goes through this; diffs also pass `--no-ext-diff` and
+ * `--no-textconv`.
  */
 export const gitIn =
   (directory: string, exec: Exec) =>
   (...args: string[]) =>
-    exec("git", [
-      ...NEUTRALIZED_CONFIG.flatMap((entry) => ["-c", entry]),
-      "-C",
-      directory,
-      ...args,
-    ]);
+    exec(
+      "git",
+      [...NEUTRALIZED_CONFIG.flatMap((entry) => ["-c", entry]), "-C", directory, ...args],
+      { env: gitEnvironment() },
+    );
 
 type Git = ReturnType<typeof gitIn>;
 
@@ -39,7 +48,7 @@ type Git = ReturnType<typeof gitIn>;
 async function stageChanges(git: Git) {
   await git("add", "--all");
   await git("reset", "--quiet", "--", ...NEVER_COMMITTED);
-  return (await git("diff", "--cached", "--name-only")).trim() !== "";
+  return (await git("diff", "--cached", "--name-only", ...NO_DIFF_DRIVERS)).trim() !== "";
 }
 
 const commitStaged = (git: Git, message: string) =>

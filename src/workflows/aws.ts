@@ -25,13 +25,17 @@ import {
 import { firstLine } from "../text.js";
 import { SafeError } from "./safe-error.js";
 
-export type Exec = (file: string, args: string[]) => Promise<string>;
+export type Exec = (
+  file: string,
+  args: string[],
+  options?: { env?: NodeJS.ProcessEnv },
+) => Promise<string>;
 
 const execFileAsync = promisify(execFile);
 const MAX_BUFFER = 64 * 1024 * 1024;
 
-export const execCommand: Exec = async (file, args) =>
-  (await execFileAsync(file, args, { maxBuffer: MAX_BUFFER })).stdout;
+export const execCommand: Exec = async (file, args, options) =>
+  (await execFileAsync(file, args, { maxBuffer: MAX_BUFFER, ...options })).stdout;
 
 const ERROR_MESSAGE_LIMIT = 300;
 const S3_URI = /s3:\/\/\S+/g;

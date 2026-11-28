@@ -2,7 +2,7 @@ import { mkdtemp, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type Exec, execCommand } from "./aws.js";
-import { BOT_IDENTITY, gitIn, NEVER_COMMITTED } from "./push.js";
+import { BOT_IDENTITY, gitIn, NEVER_COMMITTED, NO_DIFF_DRIVERS } from "./push.js";
 
 const SAFE_REF = /^[A-Za-z0-9._/-]+$/;
 
@@ -63,9 +63,19 @@ export async function transplantAndPush(options: TransplantOptions): Promise<Tra
     const prepared = await attempt("patch_failed", async () => {
       await git("add", "--all");
       await git("reset", "--quiet", "--", ...NEVER_COMMITTED);
-      await git("diff", "--cached", "--no-ext-diff", "--binary", `--output=${patch}`, "HEAD");
+      await git("diff", "--cached", ...NO_DIFF_DRIVERS, "--binary", `--output=${patch}`, "HEAD");
       if (isProtectedPath) {
-        touched = (await git("diff", "--cached", "--name-only", "--no-renames", "-z", "HEAD"))
+        touched = (
+          await git(
+            "diff",
+            "--cached",
+            ...NO_DIFF_DRIVERS,
+            "--name-only",
+            "--no-renames",
+            "-z",
+            "HEAD",
+          )
+        )
           .split("\0")
           .filter(Boolean);
       }
