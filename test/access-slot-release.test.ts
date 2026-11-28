@@ -5,6 +5,7 @@ import {
   accessHarness,
   approverHarness,
   commandFrom,
+  holdStaleVerdicts,
   MCP_APPROVAL_PARAMETER,
   MCP_SUBJECT,
   mcpHarness,
@@ -93,6 +94,17 @@ describe("a pending slot left behind", () => {
     await h.store.remove(await strandedMcpSlot(h));
 
     expect(await h.requestMcp(mcpInput())).toBe("raised");
+  });
+
+  it("is replaced by only one of two concurrent requests, with a single DM", async () => {
+    const h = await accessHarness();
+    await h.store.remove(await strandedMcpSlot(h));
+    holdStaleVerdicts(h.store);
+
+    const outcomes = await Promise.all([h.requestMcp(mcpInput()), h.requestMcp(mcpInput())]);
+
+    expect([...outcomes].sort()).toEqual(["pending", "raised"]);
+    expect(h.adminPost).toHaveBeenCalledOnce();
   });
 
   it("answers pending for a live undecided request, with no second DM", async () => {

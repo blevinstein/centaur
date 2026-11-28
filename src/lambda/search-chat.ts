@@ -20,7 +20,7 @@ export const SEARCH_CHAT_DEFAULT = 10;
 const SLACK_PUBLIC_CHANNEL_ID = /^C/;
 const EXPIRED_ERRORS = new Set(["invalid_action_token"]);
 const NOT_ENABLED_ERRORS = new Set(["feature_not_enabled", "missing_scope"]);
-const RATE_LIMITED_ERRORS = new Set(["rate_limited", "ratelimited"]);
+const RATE_LIMITED_ERRORS = new Set(["rate_limited", "ratelimited", "timeout"]);
 const ERROR_CODE = /^[a-z0-9_]{1,64}$/;
 
 const toSeconds = (instant: string | undefined) =>

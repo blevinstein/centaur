@@ -6,6 +6,7 @@ export const REQUEST_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 export const REQUESTS_PER_HOUR = 10;
 const HOUR_MS = 60 * 60 * 1000;
 const PLACEHOLDER_TTL_MS = 5 * 60 * 1000;
+const RECLAIM_LOCK_TTL_MS = 30 * 1000;
 const ID_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789";
 const ID_LENGTH = 6;
 const ID_ATTEMPTS = 5;
@@ -53,6 +54,8 @@ export interface AccessRequestLimits {
 const requestKey = (id: string) => `access-request:${id}`;
 const claimKey = (id: string) => `access-request-claim:${id}`;
 const subjectKey = (kind: RequestKind, subjectId: string) => `access-subject:${kind}:${subjectId}`;
+const reclaimKey = (kind: RequestKind, subjectId: string) =>
+  `access-subject-reclaim:${kind}:${subjectId}`;
 const noticeKey = (kind: RequestKind, subjectId: string) => `access-notice:${kind}:${subjectId}`;
 const messageKey = ({ channelId, messageId }: MessageRef) =>
   `access-request-message:${channelId}:${messageId}`;
@@ -120,6 +123,17 @@ export function createAccessRequestStore(
       await state.set(requestKey(request.id), { ...request, ...fields }, remaining);
       return true;
     },
+
+    /**
+     * Takes the short-lived right to replace the subject's stale slot; false while another caller
+     * holds it. The state adapter has no compare-and-delete, so a replacer must hold this while it
+     * re-checks the slot, releases it and claims it again.
+     */
+    lockReclaim: (kind: RequestKind, subjectId: string) =>
+      state.setIfNotExists(reclaimKey(kind, subjectId), true, RECLAIM_LOCK_TTL_MS),
+
+    unlockReclaim: (kind: RequestKind, subjectId: string) =>
+      state.delete(reclaimKey(kind, subjectId)),
 
     async releaseSubject(kind: RequestKind, subjectId: string) {
       await state.delete(subjectKey(kind, subjectId));

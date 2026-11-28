@@ -36,7 +36,7 @@ from that.
 | Area | Status | Open findings | Last inspected |
 | --- | --- | --- | --- |
 | Security | needs attention | 1 high, 3 medium, 4 low, 1 info | 2026-11-26 |
-| Reliability | minor issues | 1 medium, 6 low, 1 info | 2026-11-26 |
+| Reliability | minor issues | 1 medium, 4 low, 1 info | 2026-11-26 |
 | Architecture | minor issues | 3 medium, 1 low | 2026-11-26 |
 | Code quality | minor issues | 1 low, 1 info | 2026-11-26 |
 | Testing | minor issues | 1 low, 1 info | 2026-11-26 |
@@ -61,7 +61,7 @@ findings are grouped at the end. Fixed and wontfix findings are listed in each a
 | ARCH-004 | medium | Two `ParameterStore` implementations | M | open | decide |
 | ARCH-005 | medium | Three hand-rolled GitHub REST clients | M | open | decide |
 | SEC-008, 009, 015, 020 | low | OIDC trust breadth, first-come `register`, install scripts and MCP token scope, name-prefix IAM scoping | S-M | open | fix or decide |
-| REL-013, REL-015..019 | low | Small races, unbounded reads and loops, no alarms | S-M | open | fix |
+| REL-013, REL-015, 018, 019 | low | Small races, unbounded reads and loops, no alarms | S-M | open | fix |
 | ARCH-008, CODE-009 | low | Bundle check by hand, duplicated shapes and literals, type holes | S | open | fix |
 | TEST-008 | low | Scripted chats hide real behavior; no real Slack fixture | S-M | open | fix |
 | DOCS-011 | low | `AGENTS.md` repeats rules and is hard to navigate | M | open | fix |
@@ -541,7 +541,7 @@ nothing alerts the operator.
 #### REL-016: The Slack search call has no timeout
 
 - **Severity / confidence / effort:** low / confirmed / S
-- **Status:** open (first seen 2026-11-26)
+- **Status:** fixed (first seen 2026-11-26; fixed 2026-11-28): the search `fetch` carries `requestTimeout()` and an abort comes back as the error `timeout`, which `search-chat.ts` answers as the `rate_limited` result (no retry delay), so the agent stops searching. There is no dedicated `timeout` reason in the poster contract.
 - **Evidence:** `src/lambda/slack-search.ts:55-72` calls `fetch` without `signal`, unlike
   `github.ts` and `telegram.ts` (REL-002).
 - **Impact:** a hung search uses up the poster's 30s and returns a generic Lambda timeout to the
@@ -551,14 +551,20 @@ nothing alerts the operator.
 #### REL-017: The stale-slot release in access requests can race (suspicion)
 
 - **Severity / confidence / effort:** low / speculative / S
-- **Status:** open (first seen 2026-11-26)
+- **Status:** fixed (first seen 2026-11-26; fixed 2026-11-28): the race was real; a test with two concurrent requests on one stale slot raised two DMs before the fix. A replacer now takes a short-lived `setIfNotExists` lock (`lockReclaim`), re-checks staleness under it, then releases and claims; a caller that cannot take the lock answers `pending`. The adapter has no compare-and-delete, so this serializes replacers only: it does not stop an owner's own release (a decider or the raiser's `finally`) from deleting a slot, and a replacer that outlives the 30 s lock could overlap another. Not covered: REL-009's side finding, below.
 - **Evidence:** `src/lambda/access-requests.ts:87-92` releases a stale slot and claims it again;
   `src/lambda/access-request-store.ts:120-123` deletes the slot key without checking what it holds.
   Two concurrent messages that both find the same stale slot can each release and claim in turn.
 - **Impact:** the second release removes the first caller's fresh claim, so two requests (and two
   DMs) can be raised for one subject.
 - **Recommendation:** make `releaseSubject` conditional on the slot still pointing at the stale
-  request id.
+  request id (not possible without compare-and-delete; see Status).
+- **Still open:** `isSubjectSlotStale` counts a request whose decision is claimed as stale, so a
+  suspend call that raises after the decider's claim and before its `releaseSubject` replaces the
+  slot and raises a second request (a duplicate admin DM). A claimed request cannot simply stop
+  counting as stale: a decider that crashed between its claim and its release would then block the
+  subject for the claim's 7-day TTL. Closing it needs the claim to record when it was taken, with
+  decided slots stale only after a grace period.
 
 #### REL-018: A redelivered message can dispatch twice (suspicion)
 

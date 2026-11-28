@@ -111,6 +111,15 @@ describe("search-chat availability", () => {
     await expect(poster(SEARCH_REQUEST)).resolves.toEqual(expected);
   });
 
+  it("answers a timed-out search as rate limited, with no retry delay", async () => {
+    const { poster } = await searchSetup({ searchResponse: { ok: false, error: "timeout" } });
+
+    await expect(poster(SEARCH_REQUEST)).resolves.toEqual({
+      status: "unavailable",
+      reason: "rate_limited",
+    });
+  });
+
   it("throws any other Slack error carrying only its code", async () => {
     const { poster } = await searchSetup({
       searchResponse: { ok: false, error: "internal_error" },

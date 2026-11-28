@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { requestTimeout } from "./request-timeout.js";
 
 const SEARCH_URL = "https://slack.com/api/assistant.search.context";
 
@@ -55,9 +56,17 @@ const IN_CLAUSE = /-?\bin:[^\s)]*/gi;
 export const scopedQuery = (query: string, channelId: string) =>
   `in:<#${channelId}> ${query.replaceAll(IN_CLAUSE, " ").replaceAll(/\s+/g, " ").trim()}`.trim();
 
-/** One `assistant.search.context` call over public channels; Slack failures come back as `ok: false`, never thrown. */
+/** One `assistant.search.context` call over public channels; Slack failures and timeouts come back as `ok: false`, never thrown. */
 export function createSlackSearchApi(fetchImpl: typeof fetch = fetch): SlackSearchApi {
-  return async ({ botToken, actionToken, query, channelId, limit, after, before }) => {
+  const search: SlackSearchApi = async ({
+    botToken,
+    actionToken,
+    query,
+    channelId,
+    limit,
+    after,
+    before,
+  }) => {
     const response = await fetchImpl(SEARCH_URL, {
       method: "POST",
       headers: {
@@ -75,6 +84,7 @@ export function createSlackSearchApi(fetchImpl: typeof fetch = fetch): SlackSear
         ...(after === undefined ? {} : { after }),
         ...(before === undefined ? {} : { before }),
       }),
+      signal: requestTimeout(),
     });
     if (response.status === 429) {
       const retryAfter = Number(response.headers.get("retry-after"));
@@ -88,5 +98,15 @@ export function createSlackSearchApi(fetchImpl: typeof fetch = fetch): SlackSear
     const body = bodySchema.parse(await response.json());
     if (!body.ok) return { ok: false, error: body.error ?? "unknown_error" };
     return { ok: true, messages: body.results?.messages ?? [] };
+  };
+  return async (params) => {
+    try {
+      return await search(params);
+    } catch (error) {
+      if (error instanceof Error && error.name === "TimeoutError") {
+        return { ok: false, error: "timeout" };
+      }
+      throw error;
+    }
   };
 }

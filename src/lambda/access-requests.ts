@@ -85,12 +85,17 @@ function createRequestRaiser({
   logger,
 }: AccessRequesterDeps) {
   const where = { bot: bot.name, platform: bot.platform };
-  /** Takes the subject's pending slot, replacing one left pointing at a decided or missing request. */
+  /** Takes the subject's pending slot, replacing one left pointing at a decided or missing request; one replacer at a time. */
   const claimSlot = async (kind: RequestKind, subjectId: string) => {
     if (await store.claimSubject(kind, subjectId)) return true;
-    if (!(await store.isSubjectSlotStale(kind, subjectId))) return false;
-    await store.releaseSubject(kind, subjectId);
-    return store.claimSubject(kind, subjectId);
+    if (!(await store.lockReclaim(kind, subjectId))) return false;
+    try {
+      if (!(await store.isSubjectSlotStale(kind, subjectId))) return false;
+      await store.releaseSubject(kind, subjectId);
+      return await store.claimSubject(kind, subjectId);
+    } finally {
+      await store.unlockReclaim(kind, subjectId);
+    }
   };
   return async (adminId: string, { kind, subjectId, describe }: RequestSpec) => {
     const recipients = await recipientsFor(params, bot, kind, adminId);

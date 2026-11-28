@@ -539,3 +539,32 @@ export const adminHandlersWire = (commands: boolean) => {
   );
   return { chat, decisions, claimAdmin, approverCommand };
 };
+
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * Makes two callers that find the same stale slot both decide before either replaces it: the first
+ * waits for the second's verdict (or `waitMs`), and the second then holds its verdict back for
+ * `waitMs`, long enough for the first to release and claim the slot.
+ */
+export function holdStaleVerdicts(
+  store: Pick<Awaited<ReturnType<typeof accessHarness>>, "store">["store"],
+  waitMs = 20,
+) {
+  const verdict = store.isSubjectSlotStale.bind(store);
+  let arrivals = 0;
+  let secondArrived!: () => void;
+  const second = new Promise<void>((resolve) => {
+    secondArrived = resolve;
+  });
+  vi.spyOn(store, "isSubjectSlotStale").mockImplementation(async (kind, subjectId) => {
+    const stale = await verdict(kind, subjectId);
+    if (++arrivals === 1) {
+      await Promise.race([second, pause(waitMs)]);
+    } else {
+      secondArrived();
+      await pause(waitMs);
+    }
+    return stale;
+  });
+}

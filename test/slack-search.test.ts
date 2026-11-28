@@ -1,6 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createSlackSearchApi, scopedQuery } from "../src/lambda/slack-search.js";
 import { PARAMS, sentBody } from "./helpers/slack-search-fixtures.js";
+import { expireTimeoutsImmediately, hangingFetch } from "./helpers/timeout-fixtures.js";
+
+afterEach(() => vi.restoreAllMocks());
 
 describe("scopedQuery", () => {
   it.each([
@@ -33,6 +36,15 @@ describe("the Slack search API", () => {
       ok: false,
       error: "ratelimited",
       retryAfterSeconds: 60,
+    });
+  });
+
+  it("reports a hung request as a timeout instead of throwing", async () => {
+    expireTimeoutsImmediately();
+
+    await expect(createSlackSearchApi(hangingFetch())(PARAMS)).resolves.toEqual({
+      ok: false,
+      error: "timeout",
     });
   });
 });
