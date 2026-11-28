@@ -95,6 +95,26 @@ export function selectConnection(
   return only;
 }
 
+/** Resolves the platform a bot-independent command acts on: `--platform`, or the only platform any bot connects on. */
+export async function requirePlatform(
+  store: ParameterStore,
+  requested?: string,
+): Promise<Platform> {
+  if (requested !== undefined) return parsePlatform(requested);
+  const platforms = new Set<Platform>();
+  for (const connections of (await listBotConnections(store)).values()) {
+    for (const platform of connections.keys()) platforms.add(platform);
+  }
+  const [only] = platforms;
+  if (only === undefined) throw new CliError("No bot has a connection.");
+  if (platforms.size > 1) {
+    throw new CliError(
+      `Bots connect on several platforms (${[...platforms].join(", ")}); pass --platform.`,
+    );
+  }
+  return only;
+}
+
 /** Resolves the connection a command acts on: `--platform`, or the bot's only connection. */
 export async function requireConnection(
   store: ParameterStore,

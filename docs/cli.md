@@ -121,10 +121,12 @@ owned by another bot is refused. `set` never approves the chat: when the chat is
 the bot's connection (or is blocked) it prints a warning that the poster refuses it until
 `centaur access approve` is run, and still writes the record.
 
-### `centaur destination list <bot> [--platform <platform>]`
+### `centaur destination list [--platform <platform>]`
 
-Prints one line per destination of the connection, `name  chatId[  threadId]`, sorted by name, or
-`No destinations for bot "<bot>" on <platform>.`. Values are read as a bare chat ID or a JSON record.
+Prints one line per destination of the platform, `name  chatId[  threadId]`, sorted by name, or
+`No destinations on <platform>.`. Destinations are shared by every bot on the platform, so no bot is
+named; `--platform` may be omitted when bots connect on only one platform. Values are read as a bare
+chat ID or a JSON record.
 
 ### `centaur destination remove <bot> <name> [--platform <platform>]`
 

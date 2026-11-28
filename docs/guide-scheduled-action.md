@@ -40,7 +40,7 @@ branch. It keeps `workflow_dispatch` so you can run it by hand.
 A destination is a name for an approved chat. Approving a chat creates one named after the chat's
 title (shown on the access request as `Destination:`); to name another chat, or bind an existing
 topic or thread, use `centaur destination set`
-([Binding a destination](onboarding.md#binding-a-destination)). `centaur destination list my-bot`
+([Binding a destination](onboarding.md#binding-a-destination)). `centaur destination list`
 shows what exists. A destination that is unknown or unapproved fails the run with the name and the
 `centaur access approve` command that fixes it ([access](config.md#access)).
 

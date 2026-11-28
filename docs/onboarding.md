@@ -336,7 +336,7 @@ prompt posts there:
 ```sh
 centaur destination set garden weekly --platform telegram --chat <chat id> --topic <topic id>
 centaur destination set garden alerts --platform slack --chat <chat id> --topic <thread timestamp>
-centaur destination list garden
+centaur destination list --platform telegram
 ```
 
 - **Telegram:** the Bot API cannot list topics, so find the IDs in a message link from the topic

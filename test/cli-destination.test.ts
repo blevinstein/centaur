@@ -134,7 +134,7 @@ describe("destination set", () => {
 describe("destination list and remove", () => {
   it("lists both value shapes sorted by name, or says there are none", async () => {
     const cli = await harness("telegram", "slack");
-    await cli.run("destination", "list", "garden", "--platform", "telegram");
+    await cli.run("destination", "list", "--platform", "telegram");
     expect(cli.output.at(-1)).toMatch(/No destinations/);
 
     await cli.store.put("/centaur/chats/telegram/workshop", "-2", { secure: false });
@@ -145,7 +145,7 @@ describe("destination list and remove", () => {
     );
     await cli.store.put("/centaur/chats/slack/other", "C1", { secure: false });
     await cli.store.put("/centaur/chats/legacy", "-9", { secure: false });
-    await cli.run("destination", "list", "garden", "--platform", "telegram");
+    await cli.run("destination", "list", "--platform", "telegram");
 
     expect(cli.output.at(-1)).toBe(`weekly  -1  ${TELEGRAM_TOPIC}\nworkshop  -2`);
   });
@@ -163,9 +163,9 @@ describe("destination list and remove", () => {
     );
   });
 
-  it("asks for --platform with several connections", async () => {
+  it("asks for --platform when bots connect on several platforms", async () => {
     const cli = await harness("telegram", "slack");
 
-    await expect(cli.run("destination", "list", "garden")).rejects.toThrow(/pass --platform/);
+    await expect(cli.run("destination", "list")).rejects.toThrow(/pass --platform/);
   });
 });

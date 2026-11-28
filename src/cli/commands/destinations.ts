@@ -10,7 +10,7 @@ import { encodeDestination, parseDestination } from "../../lambda/destinations.j
 import type { CliContext } from "../context.js";
 import { knownDestinations } from "../destinations.js";
 import { type PlatformOptions, withPlatformOption } from "../platform-option.js";
-import { CliError, parseName, requireConnection } from "../registry.js";
+import { CliError, parseName, requireConnection, requirePlatform } from "../registry.js";
 
 interface SetOptions extends PlatformOptions {
   chat: string;
@@ -66,18 +66,18 @@ export function registerDestinationCommands(program: Command, context: CliContex
       );
     });
 
-  withPlatformOption(destination.command("list <bot>"))
-    .description("List a connection's destinations")
-    .action(async (bot: string, { platform: requested }: PlatformOptions) => {
-      const platform = await requireConnection(context.store, bot, requested);
+  destination
+    .command("list")
+    .description("List a platform's destinations, which every bot on it shares")
+    .option("--platform <platform>", "the platform to list (required when bots use several)")
+    .action(async ({ platform: requested }: PlatformOptions) => {
+      const platform = await requirePlatform(context.store, requested);
       const lines = Object.entries(await knownDestinations(context.store, platform))
         .sort(([a], [b]) => a.localeCompare(b))
         .map(([name, { chatId, threadId }]) =>
           [subjectIdOf(name), chatId, ...(threadId ? [threadId] : [])].join("  "),
         );
-      context.log(
-        lines.length === 0 ? `No destinations for bot "${bot}" on ${platform}.` : lines.join("\n"),
-      );
+      context.log(lines.length === 0 ? `No destinations on ${platform}.` : lines.join("\n"));
     });
 
   withPlatformOption(destination.command("remove <bot> <name>"))
