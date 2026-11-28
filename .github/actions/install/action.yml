@@ -1,5 +1,9 @@
 name: Install
 description: Set up Node from .nvmrc, enable Corepack and install the locked dependencies.
+inputs:
+  skip-build:
+    description: Skip dependency build and install scripts, so no third-party script runs.
+    default: "false"
 runs:
   using: composite
   steps:
@@ -11,4 +15,6 @@ runs:
       run: corepack enable
     - name: Install dependencies
       shell: bash
-      run: yarn install --immutable
+      env:
+        INSTALL_ARGS: ${{ inputs.skip-build == 'true' && '--mode=skip-build' || '' }}
+      run: yarn install --immutable $INSTALL_ARGS

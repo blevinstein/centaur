@@ -18,8 +18,30 @@ jobs:
     with:
       ref: ${{ inputs.ref }}
 
-  deploy:
+  build:
     needs: verify
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.sha.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - id: sha
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - uses: ./.github/actions/install
+        with:
+          skip-build: 'true'
+      - run: scripts/package-lambda.sh lambda.zip
+      - uses: actions/upload-artifact@v7
+        with:
+          name: lambda
+          path: lambda.zip
+          if-no-files-found: error
+
+  deploy:
+    needs: build
     runs-on: ubuntu-latest
     environment: production
     permissions:
@@ -31,12 +53,14 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ inputs.ref }}
+          ref: ${{ needs.build.outputs.sha }}
           fetch-depth: 0
           persist-credentials: false
       - name: Require a commit merged into main
         run: git merge-base --is-ancestor HEAD origin/main
-      - uses: ./.github/actions/install
+      - uses: actions/download-artifact@v8
+        with:
+          name: lambda
       - uses: aws-actions/configure-aws-credentials@v6
         with:
           role-to-assume: ${{ vars.DEPLOY_ROLE_ARN }}
@@ -48,7 +72,7 @@ jobs:
           (umask 077 && printf '%s' "$DEPLOY_PARAMETERS" > parameters-prod.json)
           jq -r '.[].ParameterValue | select(length >= 8)' parameters-prod.json |
             while IFS= read -r value; do echo "::add-mask::$value"; done
-      - run: yarn deploy-prod
+      - run: scripts/deploy.sh --stack centaur --params-file parameters-prod.json --zip lambda.zip
       - name: Remove parameters file
         if: always()
         run: rm -f parameters-prod.json

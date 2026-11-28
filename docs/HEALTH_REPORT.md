@@ -22,9 +22,8 @@ The main risks now fall into three groups:
 - **Operator controls that a consumer config can still step around.** The MCP "pinned" check and
   the policy ignore a server's `env` (SEC-017). Shared session storage is still not isolated per
   repository (SEC-002).
-- **Continuous deployment.** The deploy job installs dependencies, with install scripts on, while
-  the OIDC token for the deploy role is available (SEC-018). Merging to `main` is still equivalent
-  to administering the stack (CI-002, documented in `docs/deploy.md`).
+- **Continuous deployment.** Merging to `main` is still equivalent to administering the stack
+  (CI-002, documented in `docs/deploy.md`).
 
 Closed since the first run: the tokenless poster calls (live setting `RequirePosterToken=true`),
 the argument-building and direct-mode path findings, the lost-message and timeout findings, three
@@ -37,7 +36,7 @@ from that.
 
 | Area | Status | Open findings | Last inspected |
 | --- | --- | --- | --- |
-| Security | needs attention | 1 high, 5 medium, 7 low, 1 info | 2026-11-26 |
+| Security | needs attention | 1 high, 4 medium, 7 low, 1 info | 2026-11-26 |
 | Reliability | minor issues | 1 medium, 11 low, 1 info | 2026-11-26 |
 | Architecture | minor issues | 5 medium, 1 low | 2026-11-26 |
 | Code quality | minor issues | 9 low, 1 info | 2026-11-26 |
@@ -55,7 +54,6 @@ findings are grouped at the end. Fixed and wontfix findings are listed in each a
 | --- | --- | --- | --- | --- | --- |
 | SEC-002 | high | Shared session storage not isolated per repository | M | open (documented) | fix |
 | SEC-017 | medium | MCP `pinned` check and policy ignore a server's `env` | S | open | fix |
-| SEC-018 | medium | Deploy job runs install scripts while the deploy role's OIDC token is available | S | open | fix |
 | CI-002 | medium | `main` ruleset has no required status check | S | in-progress | decide |
 | REL-006 | medium | `finish` writes the processed marker after posting the reply, unguarded | S | partly done | fix |
 | SEC-007 | medium | Inspection role is broader than read-only inspection needs | S | open (documented) | decide |
@@ -316,8 +314,10 @@ Detail for every open finding in this area is in the private addendum.
 #### SEC-018: Deploy job runs install scripts while the deploy role's OIDC token is available
 
 - **Severity / confidence / effort:** medium / confirmed (reading the workflow; not exploited) / S
-- **Status:** open (first seen 2026-11-26)
-- **Evidence:** `.github/workflows/deploy.yml:23-42`. The `deploy` job has `id-token: write` for its
+- **Status:** fixed (first seen 2026-11-26; the deploy workflow now builds the Lambda zip in a
+  `build` job with no OIDC permission and install scripts off, and the `deploy` job installs and
+  runs no repository JavaScript; see `docs/deploy.md`)
+- **Evidence:** `.github/workflows/deploy.yml:23-42` before the fix. The `deploy` job has `id-token: write` for its
   whole run. Its `install` step (`.github/actions/install/action.yml`, `yarn install --immutable`)
   runs dependency install scripts (`.yarnrc.yml` does not set `enableScripts: false`, see SEC-015),
   then `yarn deploy-prod` runs the build with the AWS credentials in the environment.
