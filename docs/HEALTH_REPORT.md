@@ -752,15 +752,20 @@ Most `AGENTS.md` "update N places" rules can be traced to ARCH-004 and 007 (ARCH
 #### CODE-009: Type holes
 
 - **Severity / confidence / effort:** low / confirmed / S
-- **Status:** open (first seen 2026-11-26)
-- **Evidence:**
-  - `src/workflows/turn-state.ts:60, 72` (`JSON.parse(...) as TurnState` and `as ToolPolicyState`, the latter read by the tool gate)
-  - `src/workflows/mcp-approval.ts:76`
-  - `src/workflows/pull-request-comments.ts:242, 287`
-  - `src/workflows/aws.ts:58`
-  
+- **Status:** partly fixed (first seen 2026-11-26). The two `JSON.parse(...) as` casts are gone:
+  `TurnState` and `ToolPolicyState` derive from zod schemas in `src/workflows/turn-state.ts` and
+  `readTurnState` / `readToolPolicy` validate on read. A corrupt policy file is a `SafeError`, so
+  `tool-gate` still refuses every MCP call and the audit still fails the turn; only a missing file
+  keeps its `ENOENT` (the audit treats that as no policy). Tests cover round trips, rejected
+  fields and the corrupt-policy paths. The remaining casts narrow in-memory values rather than
+  parsed input, and are left:
+  - `src/workflows/mcp-approval.ts` (`config.mcp_servers[name] as McpServer`, a lookup of a name the approvals came from)
+  - `src/workflows/pull-request-comments.ts` (`.at(-1) as string`, `c.threadRoot as number`, `members[0] as PullRequestComment`, each after a filter that guarantees it)
+  - `src/workflows/aws.ts` (`error as { stderr?, code? }` on a caught `unknown`; the fields are type-checked before use)
+  - `readOidcCredentials` in `turn-state.ts` (`saved as Record<string, unknown>`, then checked per field)
   No `any` and no non-null assertions were found.
-- **Recommendation:** give `TurnState` a zod schema.
+- **Recommendation:** replace the remaining narrowing casts with type guards or restructured
+  lookups if they ever change; none reads agent-writable data.
 
 #### CODE-010: Exports with no consumer outside their own file
 

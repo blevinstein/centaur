@@ -4,7 +4,6 @@ import {
   type CentaurConfig,
   type ContextPolicy,
   type ExecutionMode,
-  type Platform,
   PROVIDER_SETTINGS,
   platformSettings,
   threadPlatform,
@@ -73,6 +72,7 @@ import {
 import { boundTranscript } from "./transcript-budget.js";
 import {
   hookSettingsPath,
+  type TurnState,
   writeHookSettings,
   writeOidcCredentials,
   writeToolPolicy,
@@ -96,35 +96,7 @@ const CONSUMER_SKILLS_DIR = ".claude/skills";
 const NEW_THREAD_ACK = "Started a new thread.";
 const NEW_THREAD_OPENING = "Fresh thread. What would you like to do?";
 
-export type StartTarget =
-  | { destination: string; platform: Platform; thread?: "persistent" }
-  | { fromThreadId: string };
-
-export interface TurnState {
-  mode: "reply" | "start-thread" | "comment";
-  bot: string;
-  threadId?: string;
-  pullRequest?: number;
-  /** The inline comment thread (root comment ID) the reply belongs in, when there is just one. */
-  replyTo?: number;
-  promptName?: string;
-  /** Where `finish` starts threads for the one reply, in order; the first is the primary thread. */
-  start?: StartTarget[];
-  policy: ContextPolicy;
-  marker?: string;
-  /** The thread `marker` was read from; `finish` stores it only when that thread is the primary one. */
-  markerThreadId?: string;
-  /** Written as the marker when the turn suspends and no marker exists, so the resume turn sees the same pending messages. */
-  suspendMarker?: string;
-  source?: ReactionSource;
-  /** Pending servers the agent may suspend the turn for; absent when the turn never suspends. */
-  suspend?: SuspendableServers;
-  /** The agent may name workspace files to attach to its reply; `finish` honors `files` only when set. */
-  outboundFiles?: boolean;
-  sessionDirectory: string;
-  /** Set once `finish` has delivered the reply, so a later failure does not read as an unanswered turn. */
-  replied?: boolean;
-}
+export type { StartTarget, TurnState } from "./turn-state.js";
 
 /** Present when a pull request comment, not a chat message or a schedule, triggered the turn. */
 export interface CommentDeps {

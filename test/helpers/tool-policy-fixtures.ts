@@ -176,3 +176,10 @@ export async function runPolicyCli(
   await cli.run(...command, join(root, ".centaur.yml"), ...flags);
   return cli.output.join("\n");
 }
+
+/** A state directory holding `content` verbatim as the file `name`, as an agent-edited file would. */
+export async function stateDirWithFile(name: string, content: string) {
+  const stateDir = await mkdtemp(join(tmpdir(), "centaur-state-"));
+  await writeFile(join(stateDir, name), content);
+  return stateDir;
+}

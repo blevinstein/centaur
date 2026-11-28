@@ -1,3 +1,4 @@
+import { z } from "zod";
 import type { CentaurConfig, McpServer, SecretRef } from "../config/index.js";
 import { parseMcpApprovalKey } from "../config/mcp-fingerprint.js";
 import type { McpApproval } from "../config/mcp-policy.js";
@@ -6,29 +7,29 @@ import { MCP_SUMMARY_MAX, type McpApprovalStatus } from "../poster-contract.js";
 import type { PosterClient } from "./aws.js";
 
 /** The thread and triggering message a request is raised for; a turn without them can only read. */
-export interface ApprovalThread {
-  threadId: string;
-  messageId: string;
-}
+export const approvalThreadSchema = z.object({ threadId: z.string(), messageId: z.string() });
+export type ApprovalThread = z.output<typeof approvalThreadSchema>;
 
 export const approvalThread = (threadId: string, messageId: string | undefined) =>
   messageId ? { threadId, messageId } : undefined;
 
 /** A server as the poster's `mcp-approvals` request names it. */
-export interface ApprovalServer {
-  name: string;
-  fingerprint: string;
-  summary: string;
-}
+export const approvalServerSchema = z.object({
+  name: z.string(),
+  fingerprint: z.string(),
+  summary: z.string(),
+});
+export type ApprovalServer = z.output<typeof approvalServerSchema>;
 
 /**
  * The servers a chat turn may suspend for, kept in the turn state so `finish` validates
  * `suspend_for` against what `prepare` saw instead of trusting the agent.
  */
-export interface SuspendableServers {
-  thread: ApprovalThread;
-  servers: ApprovalServer[];
-}
+export const suspendableServersSchema = z.object({
+  thread: approvalThreadSchema,
+  servers: z.array(approvalServerSchema),
+});
+export type SuspendableServers = z.output<typeof suspendableServersSchema>;
 
 export interface McpApprovalNotice {
   pending: { name: string; tools: string[] }[];

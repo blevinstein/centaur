@@ -1,13 +1,15 @@
+import { z } from "zod";
 import { UNREACT_MAX_MESSAGES } from "../poster-contract.js";
 import type { PosterClient } from "./aws.js";
 import { warning } from "./github-output.js";
 import { safeDetail } from "./safe-error.js";
 
-export interface ReactionSource {
-  bot: string;
-  threadId: string;
-  messageIds: string[];
-}
+export const reactionSourceSchema = z.object({
+  bot: z.string(),
+  threadId: z.string(),
+  messageIds: z.array(z.string()),
+});
+export type ReactionSource = z.output<typeof reactionSourceSchema>;
 
 /** Best-effort: a failure is reported as a warning and never fails the job. */
 export async function clearReactions(poster: PosterClient, source: ReactionSource | undefined) {

@@ -19,6 +19,7 @@ import {
   hookInput,
   runHookCommand,
   runToolGate,
+  stateDirWithFile,
   toolPolicyStateDir,
   writeTempFile,
 } from "./helpers/tool-policy-fixtures.js";
@@ -45,6 +46,26 @@ describe("gateToolCall", () => {
     const policy = FORBID_DELETE_UNLESS_ALLOWED_ID.replace("delete_issue", "delete__issue");
 
     expect(await gate(policy, "mcp__linear__delete__issue")).toMatch(/forbidden/);
+  });
+
+  it.each([
+    ["not JSON", "{"],
+    ["missing layers", JSON.stringify({ bot: "sprout" })],
+    ["a wrong layer type", JSON.stringify({ bot: "sprout", layers: { repo: ["permit"] } })],
+  ])("refuses every MCP call when the saved policy is %s", async (_name, content) => {
+    const stateDir = await stateDirWithFile("tool-policy.json", content);
+
+    expect(await gateToolCall(stateDir, hookInput("mcp__linear__get_issue"))).toMatch(
+      /cannot check the operator policy/,
+    );
+  });
+
+  it("refuses every MCP call when the policy file is missing", async () => {
+    const stateDir = await stateDirWithFile("other.json", "{}");
+
+    expect(await gateToolCall(stateDir, hookInput("mcp__linear__get_issue"))).toMatch(
+      /cannot check the operator policy/,
+    );
   });
 
   it.each(["mcp__linear", "mcp__linear__", "mcp____tool"])(
@@ -239,6 +260,15 @@ describe("auditToolCalls", () => {
     );
 
     await expect(auditToolCalls(empty, execution)).resolves.toBeUndefined();
+  });
+
+  it("fails when the saved policy is corrupt", async () => {
+    const stateDir = await stateDirWithFile("tool-policy.json", '{"bot":"sprout","layers":[]}');
+    const execution = await writeTempFile("execution.json", executionWithCalls([]));
+
+    await expect(auditToolCalls(stateDir, execution)).rejects.toThrow(
+      /tool-policy\.json is invalid/,
+    );
   });
 
   it("fails when the execution file cannot be read", async () => {
