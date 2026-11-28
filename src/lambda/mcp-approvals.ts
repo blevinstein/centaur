@@ -48,9 +48,10 @@ export interface McpApprovalsDeps {
  * A `suspend` call hands the wake-up to the decision handler, which re-dispatches the thread when
  * it decides a request marked suspended. A decision that landed before the mark (already in when
  * the call reads, or recorded while the call marks the request) is invisible to that handler, so
- * the call re-dispatches the thread itself, once however many servers were decided. A decision
- * the handler also dispatched for yields a second resume turn, which finds nothing pending and
- * exits like any empty turn. A failed dispatch throws.
+ * the call re-dispatches the thread itself, once however many servers were decided. The handler
+ * stores a decision before it reads the mark and the call stores the mark before it reads the
+ * decision, so at least one of them resumes the thread. A decision the handler also dispatched for
+ * yields a second resume turn, which finds nothing pending and exits like any empty turn. A failed dispatch throws.
  */
 export function createMcpApprovals({ params, oidc, open, openBotState, logger }: McpApprovalsDeps) {
   return async (request: McpApprovalsRequest): Promise<McpApprovalsResult> => {

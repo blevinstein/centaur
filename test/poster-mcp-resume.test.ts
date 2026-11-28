@@ -131,6 +131,17 @@ describe("a suspend call before the decision", () => {
   );
 });
 
+describe("a suspend call racing a decision", () => {
+  it("still resumes the thread when the call marks the request between a decision being claimed and stored", async () => {
+    const h = await mcpApprovalsPoster();
+    await h.statuses();
+
+    await h.suspendDuringDecision();
+
+    expect(h.dispatcher.dispatch).toHaveBeenCalledOnce();
+  });
+});
+
 describe("a call that does not suspend", () => {
   it.each([
     ["without suspend", {}],

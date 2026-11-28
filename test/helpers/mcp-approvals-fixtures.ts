@@ -15,6 +15,14 @@ import {
 import { GARDEN_REPOSITORY, posterSetup } from "./poster-fixtures.js";
 import { GARDEN_BOT, GARDEN_SLACK_PARAMETERS } from "./receiver-fixtures.js";
 
+const deferred = () => {
+  let resolve!: () => void;
+  const promise = new Promise<void>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+};
+
 export const LINEAR = {
   name: "linear",
   fingerprint: MCP_FINGERPRINT,
@@ -94,13 +102,43 @@ export async function mcpApprovalsPoster(
       return set(key, value, ttl);
     });
   }
-  return {
-    ...h,
-    decide,
-    botState,
-    store,
-    pendingRequest,
-    statuses: async (overrides: Record<string, unknown> = {}) =>
-      (await h.poster(mcpApprovalsRequest(overrides))) as { servers: Record<string, string> },
+  const statuses = async (overrides: Record<string, unknown> = {}) =>
+    (await h.poster(mcpApprovalsRequest(overrides))) as { servers: Record<string, string> };
+  /**
+   * Runs a suspend call and an approval so that the call checks the request pending, the decision is
+   * claimed, the call marks the request and reads no decision, and only then the decision is stored.
+   */
+  const suspendDuringDecision = async () => {
+    const subjectKey = `access-subject:mcp:${MCP_SUBJECT}`;
+    const get = botState.get.bind(botState);
+    const put = h.params.put.bind(h.params);
+    const markingReached = deferred();
+    const markingMayRun = deferred();
+    const storingReached = deferred();
+    const storingMayRun = deferred();
+    let subjectReads = 0;
+    vi.spyOn(botState, "get").mockImplementation(async (key) => {
+      if (key === subjectKey && ++subjectReads === 2) {
+        markingReached.resolve();
+        await markingMayRun.promise;
+      }
+      return get(key);
+    });
+    h.params.put = async (name, value) => {
+      if (name === MCP_APPROVAL_PARAMETER) {
+        storingReached.resolve();
+        await storingMayRun.promise;
+      }
+      return put(name, value);
+    };
+    const suspending = statuses({ suspend: true });
+    await markingReached.promise;
+    const deciding = decide("/approve");
+    await storingReached.promise;
+    markingMayRun.resolve();
+    await suspending;
+    storingMayRun.resolve();
+    await deciding;
   };
+  return { ...h, decide, botState, store, pendingRequest, statuses, suspendDuringDecision };
 }

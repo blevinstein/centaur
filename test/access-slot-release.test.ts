@@ -121,12 +121,12 @@ describe("updatePending", () => {
     expect((await h.store.read(request.id))?.suspended).toBe(true);
   });
 
-  it("leaves a decided request alone", async () => {
+  it("marks a request whose decision is claimed, for the decider's re-read", async () => {
     const h = await accessHarness();
     const request = await strandedMcpSlot(h, { decided: true });
 
-    expect(await h.store.updatePending(MCP_SUBJECT, { suspended: true })).toBe(false);
-    expect((await h.store.read(request.id))?.suspended).toBeUndefined();
+    expect(await h.store.updatePending(MCP_SUBJECT, { suspended: true })).toBe(true);
+    expect((await h.store.read(request.id))?.suspended).toBe(true);
   });
 });
 

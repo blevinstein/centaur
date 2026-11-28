@@ -105,12 +105,16 @@ export function createAccessRequestStore(
       return (await state.get(requestKey(id))) == null || (await isDecided(id));
     },
 
-    /** Merges `fields` into the pending `mcp` request of the subject; false when none is pending. */
+    /**
+     * Merges `fields` into the pending `mcp` request of the subject; false when none is pending. A
+     * request whose decision is claimed is still marked, so a decider that re-reads it after
+     * applying the decision sees the mark.
+     */
     async updatePending(subjectId: string, fields: Partial<AccessRequest>) {
       const id = await state.get<string>(subjectKey("mcp", subjectId));
       const request =
         typeof id === "string" ? await state.get<AccessRequest>(requestKey(id)) : null;
-      if (!request || (await isDecided(request.id))) return false;
+      if (!request) return false;
       const remaining = ttlMs - (Date.now() - Date.parse(request.createdAt));
       if (remaining <= 0) return false;
       await state.set(requestKey(request.id), { ...request, ...fields }, remaining);

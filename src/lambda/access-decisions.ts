@@ -148,8 +148,9 @@ export function createAccessDecisions({
     } else {
       await store.recordDenial(request.kind, request.subjectId, approverId);
     }
-    if (request.suspended && request.messageId) {
-      await dispatchMessage(dispatcher, bot, request.threadId, request.messageId);
+    const marked = await store.read(request.id);
+    if (marked?.suspended && marked.messageId) {
+      await dispatchMessage(dispatcher, bot, marked.threadId, marked.messageId);
     }
     return undefined;
   };

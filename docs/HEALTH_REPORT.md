@@ -36,7 +36,7 @@ from that.
 | Area | Status | Open findings | Last inspected |
 | --- | --- | --- | --- |
 | Security | needs attention | 1 high, 3 medium, 6 low, 1 info | 2026-11-26 |
-| Reliability | minor issues | 1 medium, 7 low, 1 info | 2026-11-26 |
+| Reliability | minor issues | 1 medium, 6 low, 1 info | 2026-11-26 |
 | Architecture | minor issues | 3 medium, 1 low | 2026-11-26 |
 | Code quality | minor issues | 1 low, 1 info | 2026-11-26 |
 | Testing | minor issues | 3 low, 1 info | 2026-11-26 |
@@ -61,7 +61,7 @@ findings are grouped at the end. Fixed and wontfix findings are listed in each a
 | ARCH-004 | medium | Two `ParameterStore` implementations | M | open | decide |
 | ARCH-005 | medium | Three hand-rolled GitHub REST clients | M | open | decide |
 | SEC-008, 009, 011, 012, 015, 020 | low | OIDC trust breadth, first-come `register`, unverified approval summary, symlink writes, install scripts and MCP token scope, name-prefix IAM scoping | S-M | open | fix or decide |
-| REL-009, 013, REL-015..019 | low | Small races, unbounded reads and loops, no alarms | S-M | open | fix |
+| REL-013, REL-015..019 | low | Small races, unbounded reads and loops, no alarms | S-M | open | fix |
 | ARCH-008, CODE-009 | low | Bundle check by hand, duplicated shapes and literals, type holes | S | open | fix |
 | TEST-008..010 | low | Scripted chats, Docker for every run, local harnesses | S-M | open | fix |
 | DOCS-011 | low | `AGENTS.md` repeats rules and is hard to navigate | M | open | fix |
@@ -463,11 +463,11 @@ nothing alerts the operator.
 #### REL-009: A narrow race can leave a suspended turn never resumed
 
 - **Severity / confidence / effort:** low / speculative / S
-- **Status:** open (first seen 2026-11-26)
+- **Status:** fixed (first seen 2026-11-26; fixed 2026-11-28): the decider re-reads the request after storing its decision, and `updatePending` marks a request even once its decision is claimed (the old `isDecided` guard hid the mark from that re-read). A test holds the decision between claim and effect while a suspend call marks the request. Re-reading right after `claimDecision`, as first proposed, would not have closed it: the mark could still land after that read and before the effect.
 - **Evidence:**
   - `src/lambda/access-decisions.ts:105-108, 150-152`
   - `src/lambda/mcp-approvals.ts:156-173`
-- **Recommendation:** re-read the request after `claimDecision`.
+- **Recommendation:** re-read the request after the decision is stored, not after `claimDecision`.
 
 #### REL-010: Poster `read` pages a whole Slack thread
 
