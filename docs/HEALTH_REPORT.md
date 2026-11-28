@@ -1,4 +1,4 @@
-# Repository Health Report
+| CODE-001..009 | low | Duplicated# Repository Health Report
 
 _Last inspected: 2026-11-26 at `33f395c`. See the inspection log for history._
 
@@ -667,10 +667,9 @@ Most `AGENTS.md` "update N places" rules can be traced to ARCH-002, 003, 004 and
 #### ARCH-008: Lambda bundle exclusion is checked only by hand
 
 - **Severity / confidence / effort:** low / confirmed / S
-- **Status:** open (first seen 2026-11-26)
-- **Evidence:** the `AGENTS.md` rule about running `rg` on the bundle. Neither `yarn verify` nor CI
-  checks it.
-- **Recommendation:** an esbuild metafile check inside `verify`.
+- **Status:** fixed (first seen 2026-11-26; fixed by `yarn check:lambda-bundle`, an esbuild metafile check in `yarn verify`)
+- **Evidence:** the `AGENTS.md` rule about running `rg` on the bundle was checked only by hand.
+- **Recommendation:** an esbuild metafile check inside `verify` (done: `scripts/check-lambda-bundle.mjs`).
 
 ### Code quality
 

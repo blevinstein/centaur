@@ -237,7 +237,7 @@ All nine were accepted as recommended.
 | Setting sources and `Skill` entry | `buildClaudeArgs` (`prepare.ts:517`) takes `mode` already; add `--setting-sources` for comment turns |
 | Config | `src/config/schema.ts` (`skills`), `docs/config.md`, defaults in `test/config.test.ts` |
 | Prompt | one sentence in `prompt.ts`; the `chat_tools.md` detail moves to `skills/centaur-chat-tools` |
-| Bundle check | skills are not bundled into the Lambda; `yarn bundle:lambda` output is unchanged (confirm with `rg` per AGENTS.md) |
+| Bundle check | skills are not bundled into the Lambda; `yarn bundle:lambda` output is unchanged (`yarn check:lambda-bundle`) |
 | `npm`/package contents | `skills/` copied beside `dist/` only if the repo is ever published as a package; consumers use the repository checkout, so nothing now |
 
 ## What shipped

@@ -102,7 +102,7 @@
   never the workspace copy, because a turn can run on any branch, merged with the global
   `infra/mcp-policy.cedar` (zipped by `scripts/deploy.sh`, served by the poster's `get-mcp-policy`).
   `prepare` and `registerRepo` run the check before any other poster call and fail closed. Keep `src/config/mcp-policy.ts` (cedar-wasm,
-  runner-only) out of the Lambda bundle: do not re-export it from `src/config/index.ts`.
+  runner-only) out of the Lambda bundle (checked by `yarn check:lambda-bundle`).
 - `CallTool` policies (`checkToolCall`, `src/config/mcp-policy.ts`) run per MCP call in the `tool-gate`
   `PreToolUse` hook (`src/workflows/tool-gate.ts`), installed by `prepare` through `--settings` (with `onFailure: "block"` and `--setting-sources user`) whenever
   `mcp_servers` is non-empty. The hook command is a shell wrapper because Claude Code blocks only on exit
@@ -137,7 +137,7 @@
   connected adapters (a failed connect is dropped so the next request retries). `Chat` calls
   `connect()` on the same instance again, which is a no-op. Tests that need the adapter contract
   (calls reject before `connect()`) use `test/helpers/strict-state.ts`.
-- `yarn verify` runs lint, typecheck, build, `bundle:lambda` and test; run it on the rebased tree
+- `yarn verify` runs lint, typecheck, build, `bundle:lambda`, `check:lambda-bundle` and test; run it on the rebased tree
   before a merge.
 - `register` parses a consumer's config in the Lambda, and consumer workflows run these actions at
   `@main`. A config that uses a new or renamed key must not reach the default branch before the
@@ -150,9 +150,9 @@
   scan the table or call Slack by hand. Never print tokens, chat IDs or other people's messages.
 - This repo is public: keep consumer repo names, chat and thread IDs and tokens out of docs,
   `TODO.md`, tests, fixtures and commits.
-- The Lambda bundle (`dist/lambda/index.mjs`) must not contain the MCP SDK or the chat server
-  (`modelcontextprotocol`, `centaur-chat`): after changing imports run `yarn bundle:lambda` and `rg`
-  the bundle for those strings.
+- The Lambda bundle must not contain runner-only code (the MCP SDK, the chat server, cedar-wasm);
+  `yarn check:lambda-bundle` (part of `yarn verify`) fails on it. Add new runner-only paths to
+  `scripts/check-lambda-bundle.mjs`.
 - A new field in a `list-threads` or `read-channel` result (for example `scanned`) goes in
   `src/lambda/chat-context.ts` (schemas and types, which `PosterClient` in `src/workflows/aws.ts`
   reuses), the `docs/poster.md` table and the `test/workflow-turn.test.ts` mocks.

@@ -13,11 +13,12 @@
     "format": "biome check --write .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "verify": "yarn lint && yarn typecheck && yarn build && yarn bundle:lambda && yarn test",
+    "verify": "yarn lint && yarn typecheck && yarn build && yarn bundle:lambda && yarn check:lambda-bundle && yarn test",
     "build": "tsc -p tsconfig.build.json && cp -R src/workflows/instructions dist/workflows/",
     "deploy-prod": "scripts/deploy.sh --stack centaur --params-file parameters-prod.json",
+    "check:lambda-bundle": "node scripts/check-lambda-bundle.mjs",
     "lint:cfn": "uvx --from cfn-lint==1.60.1 cfn-lint infra/*.yml",
-    "bundle:lambda": "esbuild src/lambda/handler.ts --bundle --platform=node --target=node24 --format=esm --outfile=dist/lambda/index.mjs --banner:js=\"import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);\""
+    "bundle:lambda": "esbuild src/lambda/handler.ts --bundle --platform=node --target=node24 --format=esm --outfile=dist/lambda/index.mjs --metafile=dist/lambda/meta.json --banner:js=\"import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);\""
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.8",
