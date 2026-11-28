@@ -55,7 +55,7 @@ export async function createClone(options: { ignoreTurnDir?: boolean } = {}) {
     await writeFile(hook, "#!/bin/sh\necho 'protected branch' >&2\nexit 1\n");
     await chmod(hook, 0o755);
   };
-  /** Plants hooks, fsmonitor, hooksPath, sshCommand and an included config in the work tree that each append their name to a marker file; returns the marker's path. */
+  /** Plants hooks, fsmonitor, hooksPath, sshCommand, diff.external, a textconv driver and an included config in the work tree that each append their name to a marker file; returns the marker's path. */
   const plantHostileConfig = async () => {
     const marker = join(base, "ran.txt");
     const script = async (name: string) => {
@@ -77,6 +77,9 @@ export async function createClone(options: { ignoreTurnDir?: boolean } = {}) {
     await git(work, "config", "core.sshCommand", await script("ssh"));
     await git(work, "config", "include.path", included);
     await git(work, "config", "credential.helper", await script("credential"));
+    await git(work, "config", "diff.external", await script("diff-external"));
+    await git(work, "config", "diff.planted.textconv", await script("textconv"));
+    await appendFile(join(work, ".git", "info", "attributes"), "*.md diff=planted\n");
     return marker;
   };
   return {

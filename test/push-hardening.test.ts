@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
-import { describe, expect, it } from "vitest";
+import { join } from "node:path";
+import { describe, expect, it, vi } from "vitest";
 import { pushChanges, pushNewBranch } from "../src/workflows/push.js";
 import { pushExisting } from "../src/workflows/push-existing.js";
 import { createClone, git } from "./helpers/git-fixtures.js";
@@ -48,6 +49,34 @@ describe("push steps with a workspace the agent configured", () => {
         tempDir: base,
       }),
     ).resolves.toMatchObject({ ok: true, commits: 1 });
+
+    expect(await remoteFile("plan.md")).toBe("tomatoes\nbasil\n");
+    expect(await ranScripts(marker)).toBe("");
+  });
+
+  it("runs no external diff or textconv when the agent edited a tracked file", async () => {
+    const { work, write, plantHostileConfig } = await createClone();
+    const marker = await plantHostileConfig();
+    await write("plan.md", "tomatoes\nbasil\n");
+
+    await pushChanges(work, "Add basil");
+
+    expect(await ranScripts(marker)).toBe("");
+  });
+
+  it("ignores GIT_* variables inherited from the environment", async () => {
+    const { work, base, write, plantHostileConfig, remoteFile } = await createClone();
+    const marker = await plantHostileConfig();
+    vi.stubEnv("GIT_DIR", join(base, "nowhere"));
+    vi.stubEnv("GIT_EXTERNAL_DIFF", join(base, "diff-external.sh"));
+    vi.stubEnv("GIT_SSH_COMMAND", join(base, "ssh.sh"));
+    await write("plan.md", "tomatoes\nbasil\n");
+
+    try {
+      await expect(pushChanges(work, "Add basil")).resolves.toBe(1);
+    } finally {
+      vi.unstubAllEnvs();
+    }
 
     expect(await remoteFile("plan.md")).toBe("tomatoes\nbasil\n");
     expect(await ranScripts(marker)).toBe("");
