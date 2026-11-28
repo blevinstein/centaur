@@ -12,7 +12,11 @@ import { registerAdminHandlers } from "./admin-handlers.js";
 import { showApprovalState } from "./approval-reactions.js";
 import { createApproverCommand } from "./approver-commands.js";
 import type { AttachmentStore } from "./attachments.js";
-import { DEFAULT_FAILURE_NOTICE_MINUTES, withFailureNotice } from "./dispatch-failure-notice.js";
+import {
+  DEFAULT_FAILURE_NOTICE_MINUTES,
+  type FailureNoticeDeps,
+  withFailureNotice,
+} from "./dispatch-failure-notice.js";
 import type { RepositoryDispatcher } from "./github.js";
 import { DEFAULT_HISTORY_WINDOW, type HistoryWindow } from "./history-window.js";
 import { createMessageHandler } from "./message-handler.js";
@@ -72,6 +76,15 @@ export const createChat = ({
     logger,
   });
 
+/** The dispatcher every dispatch path uses: it adds the bot's identity and notifies the admin of a failure. */
+export function createBotDispatcher(
+  rawDispatcher: RepositoryDispatcher,
+  identify: Parameters<typeof withSelfIdentity>[1],
+  failureNotice: FailureNoticeDeps,
+): RepositoryDispatcher {
+  return withFailureNotice(withSelfIdentity(rawDispatcher, identify), failureNotice);
+}
+
 export function createBotChat({
   bot,
   params,
@@ -97,18 +110,19 @@ export function createBotChat({
   });
   const requesterDeps = { bot, params, store, channel, messenger: chat, logger };
   const lookupIdentity = createSelfIdentityLookup({ telegram, logger });
-  const identifiedDispatcher = withSelfIdentity(rawDispatcher, () =>
-    lookupIdentity(bot, chat.getAdapter(bot.platform)),
+  const dispatcher = createBotDispatcher(
+    rawDispatcher,
+    () => lookupIdentity(bot, chat.getAdapter(bot.platform)),
+    {
+      bot,
+      intervalMs: failureNoticeIntervalMs,
+      params,
+      state: botState,
+      channel,
+      messenger: chat,
+      logger,
+    },
   );
-  const dispatcher = withFailureNotice(identifiedDispatcher, {
-    bot,
-    intervalMs: failureNoticeIntervalMs,
-    params,
-    state: botState,
-    channel,
-    messenger: chat,
-    logger,
-  });
   const approverCommand = createApproverCommand({
     bot,
     params,

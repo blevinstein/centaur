@@ -52,11 +52,22 @@ describe("a suspend call after the decision", () => {
     expect(h.dispatcher.dispatch).toHaveBeenCalledOnce();
   });
 
-  it("propagates a failed dispatch", async () => {
+  it("propagates a failed dispatch and notifies the admin", async () => {
     const h = await mcpApprovalsPoster({ approved: true });
     h.dispatcher.dispatch.mockRejectedValueOnce(new Error("HTTP 502"));
 
     await expect(h.statuses({ suspend: true })).rejects.toThrow("HTTP 502");
+
+    expect(h.adminPost).toHaveBeenCalledOnce();
+    expect(h.adminPost.mock.calls[0]?.[0].raw).toContain("I couldn't start a turn");
+  });
+
+  it("sends no failure notice when the dispatch succeeds", async () => {
+    const h = await mcpApprovalsPoster({ approved: true });
+
+    await h.statuses({ suspend: true });
+
+    expect(h.adminPost).not.toHaveBeenCalled();
   });
 });
 

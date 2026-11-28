@@ -88,6 +88,7 @@ async function buildPoster() {
     attachments: buildAttachments(),
     telegram: createTelegramApi(),
     dispatcher: tokenDispatcher(createCachedParameterStore(params)),
+    failureNoticeIntervalMs: readFailureNoticeIntervalMs(),
     requirePosterToken: readRequirePosterToken(),
     oidc: createGitHubOidcVerifier({
       owner: requiredEnv("GITHUB_OWNER"),

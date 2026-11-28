@@ -17,10 +17,13 @@ import {
   UNREACT_MAX_MESSAGES,
 } from "../poster-contract.js";
 import { createAccessResolver } from "./access.js";
+import { ADMIN_CHANNELS } from "./admin-channel.js";
 import type { AttachmentStore } from "./attachments.js";
 import { createCallerCheck } from "./caller-check.js";
 import { postInThread } from "./channel-history.js";
+import { createBotDispatcher } from "./chat.js";
 import { createChatContext, toChatMessage } from "./chat-context.js";
+import { DEFAULT_FAILURE_NOTICE_MINUTES } from "./dispatch-failure-notice.js";
 import type { RepositoryDispatcher } from "./github.js";
 import { createMcpApprovals } from "./mcp-approvals.js";
 import type { McpPolicyReader } from "./mcp-policy.js";
@@ -144,6 +147,8 @@ export interface PosterDeps {
   oidc: OidcVerifier;
   requirePosterToken: boolean;
   dispatcher: RepositoryDispatcher;
+  /** Minimum time between dispatch failure notices; 0 sends none. */
+  failureNoticeIntervalMs?: number | undefined;
   globalMcpPolicy: McpPolicyReader;
   functionUrl: string;
   logger: Pick<Logger, "info" | "warn" | "error">;
@@ -238,11 +243,18 @@ export async function createPoster(deps: PosterDeps) {
         messenger: chat,
         state,
         adapter,
-        identify: () => lookupIdentity(bot, adapter),
+        dispatcher: createBotDispatcher(deps.dispatcher, () => lookupIdentity(bot, adapter), {
+          bot,
+          intervalMs: deps.failureNoticeIntervalMs ?? DEFAULT_FAILURE_NOTICE_MINUTES * 60_000,
+          params,
+          state,
+          channel: ADMIN_CHANNELS[bot.platform],
+          messenger: chat,
+          logger,
+        }),
       };
     },
     openBotState: (botName) => stateFor(botStatePrefix(botName)),
-    dispatcher: deps.dispatcher,
     logger,
   });
 

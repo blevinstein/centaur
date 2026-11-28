@@ -36,7 +36,7 @@ from that.
 | Area | Status | Open findings | Last inspected |
 | --- | --- | --- | --- |
 | Security | needs attention | 1 high, 3 medium, 6 low, 1 info | 2026-11-26 |
-| Reliability | minor issues | 1 medium, 11 low, 1 info | 2026-11-26 |
+| Reliability | minor issues | 1 medium, 10 low, 1 info | 2026-11-26 |
 | Architecture | minor issues | 3 medium, 1 low | 2026-11-26 |
 | Code quality | minor issues | 9 low, 1 info | 2026-11-26 |
 | Testing | minor issues | 4 low, 1 info | 2026-11-26 |
@@ -61,7 +61,7 @@ findings are grouped at the end. Fixed and wontfix findings are listed in each a
 | ARCH-004 | medium | Two `ParameterStore` implementations | M | open | decide |
 | ARCH-005 | medium | Three hand-rolled GitHub REST clients | M | open | decide |
 | SEC-008, 009, 011, 012, 015, 020 | low | OIDC trust breadth, first-come `register`, unverified approval summary, symlink writes, install scripts and MCP token scope, name-prefix IAM scoping | S-M | open | fix or decide |
-| REL-008..013, REL-015..019 | low | Resume dispatch skips the failure notice, small races, unbounded reads and loops, no alarms | S-M | open | fix |
+| REL-009..013, REL-015..019 | low | Small races, unbounded reads and loops, no alarms | S-M | open | fix |
 | ARCH-008, CODE-001..009 | low | Bundle check by hand, duplicated shapes and literals, type holes | S | open | fix |
 | TEST-008..011 | low | Scripted chats, Docker for every run, local harnesses | S-M | open | fix |
 | DOCS-008, 009, 011..014 | low | Doc gaps and stale references, `AGENTS.md` duplication | S | open | fix |
@@ -455,11 +455,10 @@ nothing alerts the operator.
 #### REL-008: Poster's MCP resume dispatch skips the failure notice
 
 - **Severity / confidence / effort:** low / confirmed / M
-- **Status:** open (first seen 2026-11-26, last verified 2026-11-26)
-- **Evidence:**
-  - `src/lambda/handler.ts:90` still passes the raw token dispatcher to the poster, which goes
-    against the `createBotChat` rule in `AGENTS.md`.
-  - `src/lambda/mcp-approvals.ts:153-158` dispatches through it (with the self-identity added).
+- **Status:** fixed (first seen 2026-11-26; fixed 2026-11-28)
+- **Evidence:** the poster builds the resume dispatcher with `createBotDispatcher`
+  (`src/lambda/chat.ts`), the same construction `createBotChat` uses, so a failed resume dispatch
+  notifies the admin. `test/poster-mcp-resume.test.ts` covers a failed and a successful dispatch.
 
 #### REL-009: A narrow race can leave a suspended turn never resumed
 

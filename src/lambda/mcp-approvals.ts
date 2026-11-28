@@ -4,7 +4,6 @@ import type {
   McpApprovalsRequest,
   McpApprovalsResult,
 } from "../poster-contract.js";
-import type { SelfIdentity } from "../self-identity.js";
 import { createAccessRequestStore } from "./access-request-store.js";
 import { createMcpApprovalRequester } from "./access-requests.js";
 import { ADMIN_CHANNELS, type DirectMessenger } from "./admin-channel.js";
@@ -19,7 +18,6 @@ import { dispatchMessage } from "./message-handler.js";
 import type { OidcVerifier } from "./oidc.js";
 import type { ParameterStore } from "./parameters.js";
 import { type Bot, requireBound } from "./registry.js";
-import { withSelfIdentity } from "./self-identity.js";
 
 export interface McpApprovalsDeps {
   params: ParameterStore;
@@ -32,12 +30,11 @@ export interface McpApprovalsDeps {
     messenger: DirectMessenger;
     state: StateAdapter;
     adapter: ApprovalReaction["adapter"];
-    /** Reads the bot's identity for the resume dispatch; the dispatch omits it when absent. */
-    identify?: () => Promise<SelfIdentity | undefined>;
+    /** The bot's dispatcher from `createBotDispatcher`, used to resume the thread. */
+    dispatcher: RepositoryDispatcher;
   }>;
   /** The bot's state without a thread or a platform, for reads that never ask. */
   openBotState: (botName: string) => Promise<StateAdapter>;
-  dispatcher: RepositoryDispatcher;
   logger: Pick<Logger, "info" | "warn" | "error">;
 }
 
@@ -54,14 +51,7 @@ export interface McpApprovalsDeps {
  * the handler also dispatched for yields a second resume turn, which finds nothing pending and
  * exits like any empty turn. A failed dispatch throws.
  */
-export function createMcpApprovals({
-  params,
-  oidc,
-  open,
-  openBotState,
-  dispatcher,
-  logger,
-}: McpApprovalsDeps) {
+export function createMcpApprovals({ params, oidc, open, openBotState, logger }: McpApprovalsDeps) {
   return async (request: McpApprovalsRequest): Promise<McpApprovalsResult> => {
     await requireBound(params, oidc, request.token, request.bot);
     const { threadId, messageId, suspend } = request;
@@ -150,12 +140,7 @@ export function createMcpApprovals({
     const servers: Record<string, McpApprovalStatus> = {};
     for (const server of request.servers) servers[server.name] = await statusOf(server);
     if (resume && thread) {
-      await dispatchMessage(
-        thread.identify ? withSelfIdentity(dispatcher, thread.identify) : dispatcher,
-        thread.bot,
-        thread.threadId,
-        thread.messageId,
-      );
+      await dispatchMessage(thread.dispatcher, thread.bot, thread.threadId, thread.messageId);
     }
     return { servers };
   };
