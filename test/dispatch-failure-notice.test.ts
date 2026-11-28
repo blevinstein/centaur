@@ -107,6 +107,50 @@ describe("dispatch failure notice", () => {
     expect(h.messenger.openDM).toHaveBeenCalledOnce();
   });
 
+  it("frees the slot when the DM fails so the next failure notifies", async () => {
+    const h = await noticeHarness({ dmFails: true });
+    h.failWith(404);
+    await expect(h.dispatch()).rejects.toThrow("HTTP 404");
+
+    h.messenger.openDM.mockImplementation(async (userId: string) => ({
+      channelId: `telegram:${userId}`,
+      post: h.post,
+    }));
+    await expect(h.dispatch()).rejects.toThrow("HTTP 404");
+
+    expect(h.post).toHaveBeenCalledOnce();
+  });
+
+  it("keeps the slot after a DM that was sent", async () => {
+    const h = await noticeHarness();
+    h.failWith(404);
+    const release = vi.spyOn(h.state, "delete");
+
+    await expect(h.dispatch()).rejects.toThrow();
+    await expect(h.dispatch()).rejects.toThrow();
+
+    expect(release).not.toHaveBeenCalled();
+    expect(h.post).toHaveBeenCalledOnce();
+  });
+
+  it("rethrows the original error when releasing the slot also fails", async () => {
+    const h = await noticeHarness({ dmFails: true });
+    h.failWith(404);
+    vi.spyOn(h.state, "delete").mockRejectedValue(new Error("state down"));
+
+    await expect(h.dispatch()).rejects.toThrow(
+      "repository_dispatch to octo/garden failed with HTTP 404",
+    );
+
+    expect(h.logger.warn).toHaveBeenCalledWith(
+      "failed to release the dispatch failure notice slot",
+      {
+        bot: "garden",
+        platform: "telegram",
+      },
+    );
+  });
+
   it("sends nothing when the dispatch succeeds", async () => {
     const h = await noticeHarness();
 

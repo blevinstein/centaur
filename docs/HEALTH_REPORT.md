@@ -36,7 +36,7 @@ from that.
 | Area | Status | Open findings | Last inspected |
 | --- | --- | --- | --- |
 | Security | needs attention | 1 high, 3 medium, 6 low, 1 info | 2026-11-26 |
-| Reliability | minor issues | 1 medium, 10 low, 1 info | 2026-11-26 |
+| Reliability | minor issues | 1 medium, 9 low, 1 info | 2026-11-26 |
 | Architecture | minor issues | 3 medium, 1 low | 2026-11-26 |
 | Code quality | minor issues | 9 low, 1 info | 2026-11-26 |
 | Testing | minor issues | 4 low, 1 info | 2026-11-26 |
@@ -61,7 +61,7 @@ findings are grouped at the end. Fixed and wontfix findings are listed in each a
 | ARCH-004 | medium | Two `ParameterStore` implementations | M | open | decide |
 | ARCH-005 | medium | Three hand-rolled GitHub REST clients | M | open | decide |
 | SEC-008, 009, 011, 012, 015, 020 | low | OIDC trust breadth, first-come `register`, unverified approval summary, symlink writes, install scripts and MCP token scope, name-prefix IAM scoping | S-M | open | fix or decide |
-| REL-009..013, REL-015..019 | low | Small races, unbounded reads and loops, no alarms | S-M | open | fix |
+| REL-009..011, 013, REL-015..019 | low | Small races, unbounded reads and loops, no alarms | S-M | open | fix |
 | ARCH-008, CODE-001..009 | low | Bundle check by hand, duplicated shapes and literals, type holes | S | open | fix |
 | TEST-008..011 | low | Scripted chats, Docker for every run, local harnesses | S-M | open | fix |
 | DOCS-008, 009, 011..014 | low | Doc gaps and stale references, `AGENTS.md` duplication | S | open | fix |
@@ -492,7 +492,7 @@ nothing alerts the operator.
 #### REL-012: Failure-notice slot is used up before the DM is sent
 
 - **Severity / confidence / effort:** low / confirmed / S
-- **Status:** open (first seen 2026-11-26)
+- **Status:** fixed (first seen 2026-11-26; fixed 2026-11-28)
 - **Evidence:** `src/lambda/dispatch-failure-notice.ts:69-96`
 - **Impact:** a DM that fails silences dispatch-failure notices for the whole interval.
 - **Recommendation:** delete the key when `notify` throws.

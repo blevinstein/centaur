@@ -48,7 +48,7 @@ export interface FailureNoticeDeps {
   intervalMs: number;
   params: ParameterStore;
   /** Per-bot state: the notice limit is per bot. */
-  state: Pick<StateAdapter, "setIfNotExists">;
+  state: Pick<StateAdapter, "setIfNotExists" | "delete">;
   channel: AdminChannel;
   messenger: DirectMessenger;
   logger: Pick<Logger, "warn">;
@@ -56,7 +56,8 @@ export interface FailureNoticeDeps {
 
 /**
  * Wraps a dispatcher so a failed dispatch sends the bot's admin a direct message (at most one per
- * bot per interval). The notice is best effort and the original error always propagates.
+ * bot per interval). The notice is best effort and the original error always propagates. A notice
+ * that fails to send releases its slot so the next failure tries again.
  */
 export function withFailureNotice(
   dispatcher: RepositoryDispatcher,
@@ -68,18 +69,28 @@ export function withFailureNotice(
     if (!adminId) return;
     if (!(await state.setIfNotExists(NOTICE_KEY, true, intervalMs))) return;
     const status = error instanceof DispatchError ? error.status : undefined;
-    await channel.notify(
-      messenger,
-      adminId,
-      [
-        "I couldn't start a turn: the dispatch to GitHub failed.",
-        `Bot: ${bot.name}`,
-        `Platform: ${bot.platform}`,
-        `Repository: ${bot.repo}`,
-        ...(status === undefined ? [] : [`HTTP status: ${status}`]),
-        hintFor(status),
-      ].join("\n"),
-    );
+    try {
+      await channel.notify(
+        messenger,
+        adminId,
+        [
+          "I couldn't start a turn: the dispatch to GitHub failed.",
+          `Bot: ${bot.name}`,
+          `Platform: ${bot.platform}`,
+          `Repository: ${bot.repo}`,
+          ...(status === undefined ? [] : [`HTTP status: ${status}`]),
+          hintFor(status),
+        ].join("\n"),
+      );
+    } catch (notifyError) {
+      await state.delete(NOTICE_KEY).catch(() =>
+        logger.warn("failed to release the dispatch failure notice slot", {
+          bot: bot.name,
+          platform: bot.platform,
+        }),
+      );
+      throw notifyError;
+    }
   };
 
   return {

@@ -79,7 +79,7 @@ in the diagram because it's invoked over IAM, not a public URL.
      error still reaches the Chat SDK log, and the platform's admin gets a direct message with the
      bot, platform, repository and HTTP status, plus a hint. It never carries message text or
      user, chat or thread IDs. There is at most one per bot per `DispatchFailureNoticeMinutes`
-     (default 15; state key `dispatch-failure-notice`; `0` turns the notice off, for example
+     (default 15; state key `dispatch-failure-notice`; a notice that fails to send frees its slot; `0` turns the notice off, for example
      `scripts/deploy.sh --stack centaur --params-file parameters-prod.json
      DispatchFailureNoticeMinutes=0`), and a bot without an admin, or one the admin never messaged,
      only logs. A 404 (or 401/403) means the GitHub token lacks access to the repository: a
