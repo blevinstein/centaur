@@ -5,7 +5,7 @@
 > 1 to 12, 14 to 17 and 21, and the cutover (slice 18, executed 2026-11-23). Dropped: slice 13, the
 > in-chat binding commands ([Decision 20](#decisions)); `centaur destination set` binds an existing
 > topic instead. Open: the live checks of slice 19. The migration tooling was removed (slice 20). The text below is the design as it was accepted, and the [Decisions](#decisions) remain the
-> record of why. The reference pages ([plan.md](plan.md), [config.md](config.md), [cli.md](cli.md),
+> record of why. This is a historical design document: the file names in its slice and code lists (such as `chat-aliases.ts` and `commands/destination.ts`) are the planned ones, and some were renamed or never created. The reference pages ([plan.md](plan.md), [config.md](config.md), [cli.md](cli.md),
 > [poster.md](poster.md), [workflows.md](workflows.md)) describe the behavior as built. Terms
 > (receiver, poster, turn, state table) are defined there.
 

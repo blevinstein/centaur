@@ -9,7 +9,7 @@ Requests are JSON objects validated strictly (unknown keys are errors). A failur
 Lambda `FunctionError` whose payload carries the message. The runner validates each
 result against the operation's schema (`posterResultSchemas`, `src/poster-contract.ts`) and fails on a
 malformed one. Bots must be fully configured and bound
-to a repo (a connection's secrets under `bots/<bot>/platforms/<platform>/` plus `bots/<bot>/repo`) for every operation except `register`.
+to a repo (a connection's secrets under `bots/<bot>/platforms/<platform>/` plus `bots/<bot>/repo`) for every operation that takes a `bot`, except `get-mcp-policy`, which also accepts a bot with no binding yet (one bound to another repo is refused). `register` and `resolve-pull-request` take no `bot`.
 
 | `operation` | Fields | Result |
 |---|---|---|
@@ -25,7 +25,7 @@ to a repo (a connection's secrets under `bots/<bot>/platforms/<platform>/` plus 
 | `register` | `token` (GitHub OIDC JWT), `config` (the config file's text) | `{ bot, repo }` |
 | `link-pull-request` | `token` (GitHub OIDC JWT), `bot`, `threadId`, `pullRequest` (number) | `{ linked: true }` |
 | `resolve-pull-request` | `token` (GitHub OIDC JWT), `pullRequest` (number), optional `withThreadId` (boolean) | `{ found: false }` or `{ found: true, bot, threadKey }`, plus `threadId` only when `withThreadId` is true |
-| `mcp-approvals` | `token` (GitHub OIDC JWT), `bot`, optional `threadId` and `messageId` (together), `servers`: `[{ name, fingerprint, summary }]` (1 to 20; `summary` at most 2000 characters), optional `suspend` (boolean) | `{ servers: { <name>: "approved" \| "pending" \| "denied" } }` |
+| `mcp-approvals` | `token` (GitHub OIDC JWT), `bot`, optional `threadId` and `messageId` (together), `servers`: `[{ name, fingerprint, summary }]` (1 to 20; `summary` at most 2000 characters), optional `suspend` (boolean; requires `threadId` and `messageId`) | `{ servers: { <name>: "approved" \| "pending" \| "denied" } }` |
 
 All thread operations go through the bot's own Chat instance and state prefix (`bot:<bot>:`), so
 the bot's posts land in the stored transcript the receiver and `read` use.

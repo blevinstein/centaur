@@ -463,13 +463,15 @@ The `turn` action also takes a single `api_key` input, used whatever the provide
 Actions run from the checkout GitHub makes of this repo at the ref the consumer pins
 (`github.action_path`). `setup-runtime` enables Corepack and runs `yarn install --immutable &&
 yarn build` there; the other actions run
-`node "$CENTAUR_CLI" <command>`, where each action's first step exports `CENTAUR_CLI` as the absolute path of `dist/workflows/cli.js` in its checkout. This keeps the scripts versioned with theactions that call them, and all non-trivial logic in `src/workflows/` where it is unit-tested. The
+`node "$CENTAUR_CLI" <command>`, where each action's first step exports `CENTAUR_CLI` as the absolute path of `dist/workflows/cli.js` in its checkout. This keeps the scripts versioned with the actions that call them, and all non-trivial logic in `src/workflows/` where it is unit-tested. The
 centaur repo must be readable by the consumer's `GITHUB_TOKEN` (public, or granted access).
 `.centaur-turn/` is added to `.git/info/exclude` so it never lands in a pull request. The actions
 read the variables above through the `vars` context; API keys are inputs of `turn` because
 composite actions cannot read secrets.
 
-Commands: `register`, `resolve`, `resolve-schedule`, `delete-merged-branch`, `prepare`, `audit-tool-calls`, `pr-details`, `finish`, `notify-failure`; `tool-gate` is the agent's hook, not a step.
+Commands: `register`, `resolve`, `resolve-schedule`, `delete-merged-branch`, `prepare`, `audit-tool-calls`, `plan-pr`, `has-changes`, `push-existing`, `push-direct`, `pr-details`, `finish`, `notify-failure`; `tool-gate` is the agent's hook, not a step.
+
+`plan-pr` reads the agent's execution file and the committed execution mode and outputs the pull request `target` (`existing`, with `number` and `head_ref`; `direct`; or `thread`, with a `fallback_reason` when it could not use the target asked for). `has-changes` outputs `changed`. `push-existing` pushes the changes as one more commit on the planned pull request's branch (`TARGET_PR_NUMBER`, `TARGET_HEAD_REF`), and `push-direct` pushes them to the default branch only when the committed config says `direct`. Both output `fallback` (`true` when the push did not happen, with a `reason`), and the turn then opens a pull request instead ([Execution modes](#execution-modes)).
 
 ## Skills
 

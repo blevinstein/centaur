@@ -520,10 +520,12 @@ IDs and names are plain `String`.
 | `bots/<bot>/platforms/<platform>/signing-secret` | SecureString | `centaur bot add` (Slack; supplied) |
 | `bots/<bot>/platforms/<platform>/approved-chats/<chatId>`, `approved-users/<userId>` | String (JSON) | access request approval; `centaur access approve` |
 | `bots/<bot>/platforms/<platform>/blocked/<chat\|user>/<id>` | String (JSON) | access request denial; `centaur access block` |
+| `bots/<bot>/platforms/<platform>/approvers/<userId>` | String (JSON) | the `approver add` word; `centaur approvers add` ([approvers](approvers.md)) |
 | `admin/<platform>` | String | `centaur admin set`; a successful admin claim |
 | `admin-claim/<platform>` | String (JSON) | `centaur admin claim`; deleted on use, failure limit or `--cancel` |
 | `chats/<platform>/<name>` | String (a chat ID or JSON) | access request approval; `centaur access approve`; binding a thread in `start-thread` |
 | `github/token` | SecureString | `centaur github-token set` |
+| `state-table` | String | the stack (`StateTableParameter`): the DynamoDB state table's name, which the CLI reads when given no `--table` |
 
 A connection is a bot's presence on one platform, addressed by the base path
 `bots/<bot>/platforms/<platform>`; every per-connection key hangs off it (`src/lambda/connection-paths.ts`

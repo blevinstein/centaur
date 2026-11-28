@@ -369,9 +369,9 @@ CENTAUR_BOT_GITHUB_TOKEN=ghp_xxx centaur github-token set
 
 Deletes `/centaur/github/token`. Refuses if no token is stored.
 
-### `centaur config check [path] [--global-policy <path>]`
+### `centaur config check [path] [--global-policy <path>] [--root <dir>]`
 
-Validates a config file (default: `.centaur.yml` or `.centaur/config.yml` in the current directory) with the same parser
+Validates a config file (default: `.centaur.yml` or `.centaur/config.yml` in the current directory, or in `--root`, the Centaur root relative to the current directory) with the same parser
 the receiver and workflows use, and prints `<path> is valid.` or every issue with its dotted path.
 With `mcp_servers` it also checks them against the local `.centaur/mcp-policy.cedar` (including its
 `CallTool` policies: schema errors and warnings, and server and tool names that match no configured

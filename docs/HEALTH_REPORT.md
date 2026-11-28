@@ -1132,18 +1132,20 @@ private identifiers have been fixed.
 #### DOCS-008: `docs/workflows.md` omits three workflow CLI commands
 
 - **Severity / confidence / effort:** low / confirmed / S
-- **Status:** open (first seen 2026-11-26, last verified 2026-11-26)
+- **Status:** fixed (first seen 2026-11-26, fixed 2026-11-28)
 - **Evidence:**
-  - `docs/workflows.md:449` doesn't list `plan-pr`, `push-existing` or `push-direct`, which are
+  - `docs/workflows.md:449` didn't list `plan-pr`, `push-existing` or `push-direct`, which are
     defined in `src/workflows/program.ts` (the commands moved there from `cli.ts`).
-  - Line 443 still has the typo "theactions".
+  - Line 443 had the typo "theactions".
+  - The command list at `docs/workflows.md:473` now includes `plan-pr`, `has-changes`,
+    `push-existing` and `push-direct`, with a paragraph on their outputs, and the typo is gone.
 
 #### DOCS-009: `config check --root` is not documented
 
 - **Severity / confidence / effort:** low / confirmed / S
-- **Status:** open (first seen 2026-11-26)
-- **Evidence:** `src/cli/commands/config.ts:34` defines the flag; `docs/cli.md:341` doesn't mention
-  it.
+- **Status:** fixed (first seen 2026-11-26, fixed 2026-11-28)
+- **Evidence:** `src/cli/commands/config.ts:34` defines the flag; the `config check` section of
+  `docs/cli.md` now shows `[--root <dir>]` in its heading and explains it.
 
 #### DOCS-010: `docs/config.md` miscounts the per-platform keys
 
@@ -1167,29 +1169,34 @@ private identifiers have been fixed.
 #### DOCS-012: The SSM layout table is incomplete
 
 - **Severity / confidence / effort:** low / confirmed / S
-- **Status:** partly done (first seen 2026-11-26, last verified 2026-11-26)
+- **Status:** fixed (first seen 2026-11-26, fixed 2026-11-28)
 - **Evidence:** the table in `docs/plan.md#ssm-parameter-layout` now has the MCP approvals row
-  (`:427`) but still lacks the approvers and `/centaur/state-table`.
+  (`:427`), and rows for `bots/<bot>/platforms/<platform>/approvers/<userId>`
+  (`src/lambda/connection-paths.ts`) and `state-table` (`StateTableParameter` in
+  `infra/centaur.yml`).
 
 #### DOCS-013: Finished design docs name files that don't exist
 
 - **Severity / confidence / effort:** low / confirmed / S
-- **Status:** open (first seen 2026-11-26, last verified 2026-11-26)
+- **Status:** fixed (first seen 2026-11-26, fixed 2026-11-28)
 - **Evidence:**
   - `docs/platforms-and-destinations.md:505-508, 581` (files such as `chat-aliases.ts` and
     `commands/destination.ts`);
-  - `docs/chat-context.md:263`, which names `src/mcp/chat-server-main.js`.
-- **Recommendation:** fix `chat-context.md:261`, and mark `platforms-and-destinations.md` as
-  historical.
+  - `docs/chat-context.md:263`, which named `src/mcp/chat-server-main.js`.
+- **Resolution:** `chat-context.md` already names the real `src/mcp/chat-server-main.ts` (its
+  remaining `.js` is the built file under `dist/`); `platforms-and-destinations.md`'s status line
+  now calls it a historical design whose file names are the planned ones.
 
 #### DOCS-014: Small gaps in `docs/poster.md`
 
 - **Severity / confidence / effort:** low / likely / S
-- **Status:** open (first seen 2026-11-26)
+- **Status:** fixed (first seen 2026-11-26, fixed 2026-11-28)
 - **Evidence:**
-  - `docs/poster.md:10` says every operation except `register` needs a bound bot, but
-    `get-mcp-policy` and `resolve-pull-request` take no bot.
-  - The `mcp-approvals` row doesn't mention that `suspend` needs `threadId`.
+  - `docs/poster.md:10` said every operation except `register` needs a bound bot. In
+    `src/lambda/poster.ts`, `get-mcp-policy` takes a `bot` but passes `allowUnbound`, and
+    `resolve-pull-request` takes none; the text now says so.
+  - The `mcp-approvals` row now says `suspend` requires `threadId` and `messageId`
+    (`src/poster-contract.ts:196`).
 
 ## Not yet inspected
 
