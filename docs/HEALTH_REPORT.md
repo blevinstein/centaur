@@ -26,7 +26,7 @@ The main risks now fall into three groups:
 
 Closed since the first run: the tokenless poster calls (live setting `RequirePosterToken=true`),
 the argument-building and direct-mode path findings, the lost-message and timeout findings, three
-of the architecture findings and three of the testing findings, and four documentation findings.
+of the architecture findings and five of the testing findings, and four documentation findings.
 Privacy findings DOCS-001 to DOCS-003 remain fixed; the identifiers remain in git history.
 
 Maintainability is otherwise good. It is held back by contracts that are defined twice, once on the
@@ -39,7 +39,7 @@ from that.
 | Reliability | minor issues | 1 medium, 11 low, 1 info | 2026-11-26 |
 | Architecture | minor issues | 4 medium, 1 low | 2026-11-26 |
 | Code quality | minor issues | 9 low, 1 info | 2026-11-26 |
-| Testing | minor issues | 6 low, 1 info | 2026-11-26 |
+| Testing | minor issues | 4 low, 1 info | 2026-11-26 |
 | Build & CI | minor issues | 1 medium, 7 low, 1 info | 2026-11-26 |
 | Dependencies | healthy | 3 info | 2026-11-26 |
 | Docs & DX | minor issues | 1 medium, 6 low | 2026-11-26 |
@@ -65,7 +65,7 @@ findings are grouped at the end. Fixed and wontfix findings are listed in each a
 | SEC-008, 009, 011, 012, 015, 020 | low | OIDC trust breadth, first-come `register`, unverified approval summary, symlink writes, install scripts and MCP token scope, name-prefix IAM scoping | S-M | open | fix or decide |
 | REL-008..013, REL-015..019 | low | Resume dispatch skips the failure notice, small races, unbounded reads and loops, no alarms | S-M | open | fix |
 | ARCH-008, CODE-001..009 | low | Bundle check by hand, duplicated shapes and literals, type holes | S | open | fix |
-| TEST-004, 005, 008..011 | low | Smaller mirror tests, scripted chats, Docker for every run, local harnesses | S-M | open | fix |
+| TEST-008..011 | low | Scripted chats, Docker for every run, local harnesses | S-M | open | fix |
 | DOCS-008, 009, 011..014 | low | Doc gaps and stale references, `AGENTS.md` duplication | S | open | fix |
 | CI-004..006, 009..011 | low | Local deploy unguarded, rollback zip expiry, no tags, leftovers, unlinted YAML, redeploy of older commits | S | open | fix |
 
@@ -814,18 +814,21 @@ The bodies of the largest suites were not read.
 #### TEST-004: `self-consumer.test.ts` mirrors the test bots' configs
 
 - **Severity / confidence / effort:** low / confirmed / S
-- **Status:** open (first seen 2026-11-26)
-- **Evidence:** the literal `toEqual` checks in `test/self-consumer.test.ts`.
-- **Recommendation:** keep the parse, discovery and file-exists checks, plus one cross-bot invariant.
+- **Status:** fixed (first seen 2026-11-26; fixed 2026-11-28)
+- **Evidence:** the literal `toEqual` checks on the bots' platforms, prompts, targets and MCP
+  servers are gone. `test/self-consumer.test.ts` keeps the discovery, parse, file-exists and
+  workflow-correspondence checks, plus one invariant over every bot: at most one answers every
+  message on a platform.
 
 #### TEST-005: Smaller mirror tests
 
 - **Severity / confidence / effort:** low / confirmed / S
-- **Status:** open (first seen 2026-11-26)
-- **Evidence:**
-  - `test/slack-manifest.test.ts:9-13`
-  - `test/root-input-action.test.ts:11-19`
-  - `test/workflow-schedule-group.test.ts:48-56, 64-65`
+- **Status:** fixed (first seen 2026-11-26; fixed 2026-11-28)
+- **Evidence:** `test/slack-manifest.test.ts` now checks that each `message.*` event has its
+  `*:history` scope and that the Messages tab is on for DMs. `test/root-input-action.test.ts` checks
+  that every action with a `root` input passes it as `CENTAUR_ROOT` and that no other action sets
+  it. The schedule-group test file no longer exists; its remaining cron literal was dropped from
+  `test/self-consumer.test.ts`.
 
 #### TEST-006: `src/workflows/cli.ts` has no test
 

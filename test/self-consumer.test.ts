@@ -17,49 +17,28 @@ describe("this repo's Centaur config", () => {
     expect(await findConfigFile(".", SELF_ROOT)).toBe(selfPath(".centaur/config.yml"));
   });
 
-  it("declares Slack and Telegram, and points at files that exist", async () => {
-    const config = await loadSelfConfig();
-    expect(config.platforms).toEqual({
-      slack: { respond_to: "all", bot_messages: "mention" },
-      telegram: { respond_to: "all", bot_messages: "ignore" },
+  it("names each bot distinctly and points at persona and prompt files that exist", async () => {
+    const configs = await Promise.all(SELF_ROOTS.map((root) => loadSelfConfig(root)));
+    expect(new Set(configs.map((config) => config.bot)).size).toBe(SELF_ROOTS.length);
+    SELF_ROOTS.forEach((root, index) => {
+      const config = configs[index];
+      const files = [config?.persona, ...Object.values(config?.prompts ?? {}).map((p) => p.file)];
+      for (const file of files) {
+        expect(readFileSync(selfPath(file ?? "", root), "utf8").trim(), `${root}/${file}`).not.toBe(
+          "",
+        );
+      }
     });
-    expect(config.prompts.hello?.file).toBe(".centaur/prompts/hello.md");
-    for (const file of [config.persona, config.prompts.hello?.file ?? ""]) {
-      expect(readFileSync(selfPath(file), "utf8")).not.toBe("");
-    }
   });
 
-  it("enables the chat context tools for the live run", async () => {
-    expect((await loadSelfConfig()).chat_tools.scope).toBe("chat");
-  });
-
-  it("posts hello and mcp-smoke to Slack and Telegram, the PR prompts to Slack only", async () => {
-    const { prompts } = await loadSelfConfig();
-    expect(Object.keys(prompts).sort()).toEqual([
-      "hello",
-      "hello-telegram",
-      "mcp-smoke",
-      "pr-smoke",
-      "pr-update",
-    ]);
-    expect(prompts["hello-telegram"]?.file).toBe(".centaur/prompts/hello.md");
-    const slack = { platform: "slack", destination: "centaur-test-slack" };
-    const telegram = { platform: "telegram", destination: "centaur-test" };
-    for (const name of ["hello", "mcp-smoke"]) {
-      expect(prompts[name]?.targets).toEqual([slack, telegram]);
+  it("lets at most one bot answer every message on a platform", async () => {
+    const configs = await Promise.all(SELF_ROOTS.map((root) => loadSelfConfig(root)));
+    for (const platform of ["slack", "telegram"] as const) {
+      const answeringAll = configs.filter(
+        (config) => config.platforms[platform]?.respond_to === "all",
+      );
+      expect(answeringAll.length, platform).toBeLessThanOrEqual(1);
     }
-    expect(prompts["hello-telegram"]?.targets).toEqual([telegram]);
-    for (const name of ["pr-smoke", "pr-update"]) {
-      expect(prompts[name]?.targets).toEqual([slack]);
-    }
-  });
-
-  it("keeps one persistent thread for hello-telegram and a new thread for the other prompts", async () => {
-    const { prompts } = await loadSelfConfig();
-    expect(prompts["hello-telegram"]?.thread).toBe("persistent");
-    expect(Object.values(prompts).filter((prompt) => prompt.thread === "new")).toHaveLength(
-      Object.keys(prompts).length - 1,
-    );
   });
 
   describe("the second bot", () => {
@@ -69,19 +48,6 @@ describe("this repo's Centaur config", () => {
       );
       await expect(assertSingleConfigStyle(".", SELF_ROOT_2)).resolves.toBeUndefined();
     });
-
-    it("answers only mentions on Slack and Telegram, so the two bots never both run on one message", async () => {
-      const [first, second] = [await loadSelfConfig(), await loadSelfConfig(SELF_ROOT_2)];
-      expect(second.bot).toBe("centaur-test-2");
-      expect(second.bot).not.toBe(first.bot);
-      expect(second.platforms).toEqual({
-        slack: { respond_to: "mention", bot_messages: "mention" },
-        telegram: { respond_to: "mention", bot_messages: "ignore" },
-      });
-      expect(second.chat_tools.scope).toBe("chat");
-      expect(second.mcp_servers).toEqual({});
-      expect(readFileSync(selfPath(second.persona, SELF_ROOT_2), "utf8")).not.toBe("");
-    });
   });
 
   describe("the self-development bot", () => {
@@ -90,25 +56,6 @@ describe("this repo's Centaur config", () => {
         selfPath(".centaur/config.yml", SELF_ROOT_DEV),
       );
       await expect(assertSingleConfigStyle(".", SELF_ROOT_DEV)).resolves.toBeUndefined();
-    });
-
-    it("uses a distinct bot name, answers only mentions in pull_request mode, and points at files that exist", async () => {
-      const [first, second, dev] = await Promise.all([
-        loadSelfConfig(),
-        loadSelfConfig(SELF_ROOT_2),
-        loadSelfConfig(SELF_ROOT_DEV),
-      ]);
-      expect(dev.bot).toBe("centaur-dev");
-      expect(new Set([first.bot, second.bot, dev.bot]).size).toBe(SELF_ROOTS.length);
-      expect(dev.platforms).toEqual({
-        slack: { respond_to: "mention", bot_messages: "ignore" },
-      });
-      expect(dev.execution.mode).toBe("pull_request");
-      expect(dev.mcp_servers).toEqual({});
-      expect(dev.prompts["next-task"]?.file).toBe(".centaur/prompts/next-task.md");
-      for (const file of [dev.persona, dev.prompts["next-task"]?.file ?? "", "AGENTS.md"]) {
-        expect(readFileSync(selfPath(file, SELF_ROOT_DEV), "utf8").trim()).not.toBe("");
-      }
     });
 
     it("installs the repository-root AGENTS.md ahead of apps/centaur-dev/AGENTS.md within max_bytes", async () => {
@@ -178,14 +125,12 @@ describe("this repo's Centaur config", () => {
       }
     });
 
-    it("runs the dev bot's next-task prompt on a weekday schedule, serialized on the resolved group", async () => {
+    it("runs the dev bot's next-task prompt on a schedule, serialized on the resolved group", async () => {
       const workflow = loadWorkflow("centaur-dev-next-task.yml");
       const { resolve, "next-task": job } = workflow.jobs;
       const dev = await loadSelfConfig(SELF_ROOT_DEV);
       const resolveStep = resolve?.steps?.find((step) => step.id === "resolve");
       const turnStep = job?.steps?.find((step) => step.uses?.endsWith("actions/turn"));
-      expect(workflow.on?.schedule).toHaveLength(1);
-      expect(workflow.on?.schedule?.[0]?.cron.split(" ").at(-1)).toBe("1-5");
       expect(Object.keys(dev.prompts)).toContain("next-task");
       expect(resolveStep?.with).toEqual({ root: SELF_ROOT_DEV });
       expect(turnStep?.with).toMatchObject({ root: SELF_ROOT_DEV, prompt_name: "next-task" });
