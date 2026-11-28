@@ -38,7 +38,7 @@ from that.
 | Security | needs attention | 1 high, 3 medium, 6 low, 1 info | 2026-11-26 |
 | Reliability | minor issues | 1 medium, 8 low, 1 info | 2026-11-26 |
 | Architecture | minor issues | 3 medium, 1 low | 2026-11-26 |
-| Code quality | minor issues | 4 low, 1 info | 2026-11-26 |
+| Code quality | minor issues | 3 low, 1 info | 2026-11-26 |
 | Testing | minor issues | 4 low, 1 info | 2026-11-26 |
 | Build & CI | minor issues | 1 medium, 4 low, 1 info | 2026-11-26 |
 | Dependencies | healthy | 3 info | 2026-11-26 |
@@ -62,7 +62,7 @@ findings are grouped at the end. Fixed and wontfix findings are listed in each a
 | ARCH-005 | medium | Three hand-rolled GitHub REST clients | M | open | decide |
 | SEC-008, 009, 011, 012, 015, 020 | low | OIDC trust breadth, first-come `register`, unverified approval summary, symlink writes, install scripts and MCP token scope, name-prefix IAM scoping | S-M | open | fix or decide |
 | REL-009, 011, 013, REL-015..019 | low | Small races, unbounded reads and loops, no alarms | S-M | open | fix |
-| ARCH-008, CODE-006..009 | low | Bundle check by hand, duplicated shapes and literals, type holes | S | open | fix |
+| ARCH-008, CODE-006, 008, 009 | low | Bundle check by hand, duplicated shapes and literals, type holes | S | open | fix |
 | TEST-008..011 | low | Scripted chats, Docker for every run, local harnesses | S-M | open | fix |
 | DOCS-008, 009, 011..014 | low | Doc gaps and stale references, `AGENTS.md` duplication | S | open | fix |
 | CI-005, 006, 011 | low | Rollback zip expiry, no tags, redeploy of older commits | S | open | fix |
@@ -724,15 +724,14 @@ Most `AGENTS.md` "update N places" rules can be traced to ARCH-004 and 007 (ARCH
 - **Evidence:** `src/config/schema.ts:182-191, 209-222, 244-255`
 - **Recommendation:** use `.prefault({})` so the inner defaults apply.
 
-#### CODE-007: `src/workflows/cli.ts` repeats URL, env and token plumbing
+#### CODE-007: `src/workflows/program.ts` repeats URL, env and token plumbing
 
 - **Severity / confidence / effort:** low / confirmed / S
-- **Status:** open (first seen 2026-11-26)
-- **Evidence:**
-  - the server URL is built four times;
-  - two inline OIDC fetchers sit next to the existing `oidcFetcher`;
-  - positive-integer env vars are parsed three different ways;
-  - `push-existing` uses an unchecked `Number(...)` at `:224`.
+- **Status:** fixed (first seen 2026-11-26)
+- **Evidence:** `githubServerUrl`, `positiveIntEnv` and `requirePositiveIntEnv`
+  (`src/workflows/env.ts`) and `oidcFetcher` / `oidcToken` (`src/workflows/program.ts`) replace the
+  repeated server URL, positive-integer parsing and inline OIDC fetchers. `push-existing` rejects an
+  invalid `TARGET_PR_NUMBER` with a `SafeError`.
 
 #### CODE-008: Duplicated literals and small helpers
 

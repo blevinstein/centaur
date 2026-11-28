@@ -12,7 +12,12 @@ import { botConcurrencyGroup } from "./bot-group.js";
 import { cleanTitle } from "./clean-text.js";
 import { committedExecutionMode, parseConfigOrThrow, readConfigText } from "./config-file.js";
 import { createBranchClientFor, deleteMergedBranch } from "./delete-merged-branch.js";
-import { requireEnv as env } from "./env.js";
+import {
+  requireEnv as env,
+  githubServerUrl,
+  positiveIntEnv,
+  requirePositiveIntEnv,
+} from "./env.js";
 import { finish, notifyFailure } from "./finish.js";
 import { maskValue, writeOutputs } from "./github-output.js";
 import { oidcTokenFetcher } from "./oidc-token.js";
@@ -72,7 +77,7 @@ program.command("register").action(async () => {
     root: centaurRoot(),
     mcpPolicy: mcpPolicyDeps(),
     poster: poster(),
-    fetchToken: oidcTokenFetcher(process.env, env("CENTAUR_OIDC_AUDIENCE")),
+    fetchToken: oidcFetcher(),
     mask: maskValue,
   });
   console.log(`Registered bot "${result.bot}" for ${result.repo}`);
@@ -87,7 +92,7 @@ program.command("resolve").action(async () => {
     commentAuthors: async () =>
       parseConfigOrThrow(await configText()).pull_requests.comment_authors,
     poster: poster(),
-    fetchToken: oidcTokenFetcher(process.env, env("CENTAUR_OIDC_AUDIENCE")),
+    fetchToken: oidcFetcher(),
     mask: maskValue,
   });
   if (outcome.skip) {
@@ -126,8 +131,8 @@ program.command("resolve-schedule").action(async () => {
 
 const commentPullRequest = () => {
   if (!process.env.COMMENT_PULL_REQUEST) return undefined;
-  const pullRequest = Number(process.env.COMMENT_PULL_REQUEST);
-  if (!Number.isInteger(pullRequest) || pullRequest <= 0) {
+  const pullRequest = positiveIntEnv("COMMENT_PULL_REQUEST");
+  if (pullRequest === undefined) {
     throw new Error("COMMENT_PULL_REQUEST is not a pull request number");
   }
   return pullRequest;
@@ -135,8 +140,10 @@ const commentPullRequest = () => {
 
 const oidcFetcher = () => oidcTokenFetcher(process.env, env("CENTAUR_OIDC_AUDIENCE"));
 
+const oidcToken = () => oidcFetcher()();
+
 const maskedToken = async () => {
-  const token = await oidcFetcher()();
+  const token = await oidcToken();
   maskValue(token);
   return token;
 };
@@ -160,7 +167,7 @@ const targetDeps = () => {
   return {
     repository,
     github: createPullRequestTargetClient(token, process.env.GITHUB_API_URL),
-    fetchToken: () => oidcFetcher()(),
+    fetchToken: oidcToken,
     mask: maskValue,
   };
 };
@@ -171,7 +178,7 @@ const commentFinishDeps = () => {
   const repository = env("GITHUB_REPOSITORY");
   return {
     repository,
-    pullRequestUrl: `${process.env.GITHUB_SERVER_URL ?? "https://github.com"}/${repository}/pull/${pullRequest}`,
+    pullRequestUrl: `${githubServerUrl()}/${repository}/pull/${pullRequest}`,
     github: createPullRequestWriter(env("GITHUB_TOKEN"), process.env.GITHUB_API_URL),
     push: (message: string) => pushChanges(workspace(), message),
   };
@@ -184,7 +191,7 @@ const newPullRequestDeps = async () => {
   return {
     runId,
     attempt: env("GITHUB_RUN_ATTEMPT"),
-    runUrl: `${process.env.GITHUB_SERVER_URL ?? "https://github.com"}/${env("GITHUB_REPOSITORY")}/actions/runs/${runId}`,
+    runUrl: `${githubServerUrl()}/${env("GITHUB_REPOSITORY")}/actions/runs/${runId}`,
     push: (options: Parameters<typeof pushNewBranch>[1]) => pushNewBranch(workspace(), options),
   };
 };
@@ -226,10 +233,8 @@ const trustedExecutionMode = () =>
   committedExecutionMode(process.env.CENTAUR_CONFIG_ROOT || workspace(), centaurRoot());
 
 const threadPullRequest = () => {
-  const number = Number(process.env.THREAD_PULL_REQUEST);
-  return Number.isInteger(number) && number > 0
-    ? { number, headRef: env("THREAD_BRANCH") }
-    : undefined;
+  const number = positiveIntEnv("THREAD_PULL_REQUEST");
+  return number !== undefined ? { number, headRef: env("THREAD_BRANCH") } : undefined;
 };
 
 program.command("plan-pr").action(async () => {
@@ -253,13 +258,13 @@ program.command("has-changes").action(async () => {
 });
 
 program.command("push-existing").action(async () => {
-  const number = Number(env("TARGET_PR_NUMBER"));
+  const number = requirePositiveIntEnv("TARGET_PR_NUMBER");
   const repository = env("GITHUB_REPOSITORY");
   const result = await pushExisting({
     workspace: workspace(),
     headRef: env("TARGET_HEAD_REF"),
     number,
-    pullRequestUrl: `${process.env.GITHUB_SERVER_URL ?? "https://github.com"}/${repository}/pull/${number}`,
+    pullRequestUrl: `${githubServerUrl()}/${repository}/pull/${number}`,
     message: cleanTitle(process.env.PR_TITLE) || "Centaur agent changes",
     tempDir: process.env.RUNNER_TEMP || undefined,
   });
@@ -323,15 +328,13 @@ const directPushDeps = () => {
   return {
     branch: process.env.DIRECT_BRANCH || "the default branch",
     fallbackReason: process.env.DIRECT_FALLBACK_REASON || undefined,
-    commitUrl: sha
-      ? `${process.env.GITHUB_SERVER_URL ?? "https://github.com"}/${env("GITHUB_REPOSITORY")}/commit/${sha}`
-      : undefined,
+    commitUrl: sha ? `${githubServerUrl()}/${env("GITHUB_REPOSITORY")}/commit/${sha}` : undefined,
   };
 };
 
 const updatedPullRequestDeps = () => {
-  const number = Number(process.env.PULL_REQUEST_NUMBER);
-  if (process.env.PULL_REQUEST_UPDATED !== "true" || !Number.isInteger(number) || number <= 0) {
+  const number = positiveIntEnv("PULL_REQUEST_NUMBER");
+  if (process.env.PULL_REQUEST_UPDATED !== "true" || number === undefined) {
     return undefined;
   }
   const repository = env("GITHUB_REPOSITORY");
@@ -344,7 +347,6 @@ const updatedPullRequestDeps = () => {
 };
 
 program.command("finish").action(async () => {
-  const pullRequestNumber = Number(process.env.PULL_REQUEST_NUMBER);
   const comment = commentFinishDeps();
   return finish({
     stateDir: turnStateDir(),
@@ -358,11 +360,8 @@ program.command("finish").action(async () => {
     pullRequestFailed: process.env.PULL_REQUEST_FAILED === "true",
     runUrl: env("RUN_URL"),
     pullRequestLink: {
-      number:
-        Number.isInteger(pullRequestNumber) && pullRequestNumber > 0
-          ? pullRequestNumber
-          : undefined,
-      fetchToken: () => oidcFetcher()(),
+      number: positiveIntEnv("PULL_REQUEST_NUMBER"),
+      fetchToken: oidcToken,
       mask: maskValue,
     },
     fetchToken: maskedToken,

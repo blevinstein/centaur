@@ -222,6 +222,18 @@ describe("the workflow CLI", () => {
     expect(result.errors[0]).not.toContain("\n");
   });
 
+  it("rejects an invalid pull request number to push before touching the workspace", async () => {
+    stubFetch();
+    const { env } = await createRunnerEnv({
+      env: { TARGET_PR_NUMBER: "abc", TARGET_HEAD_REF: "centaur/sprout-abc123def456" },
+    });
+
+    const result = await runWorkflowCommand("push-existing", env);
+
+    expect(result.exitCode).toBe(1);
+    expect(result.errors).toEqual(["::error::TARGET_PR_NUMBER is not a positive integer"]);
+  });
+
   describe("env wiring", () => {
     const COMMANDS = [
       "register",
