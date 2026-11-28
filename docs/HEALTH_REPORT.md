@@ -316,6 +316,28 @@ Detail for every open finding in this area is in the private addendum.
   of index, registry, config-file and loader overrides (`RESOLUTION_ENV_KEYS`), and exposes the key
   names (not values) as `envKeys` so operators can write stricter rules, for example forbidding `PATH`.
 - **Notes:** completes SEC-004.
+- **Names verified 2026-11-28 against:** https://docs.astral.sh/uv/reference/environment/,
+  https://pip.pypa.io/en/stable/topics/configuration/ and
+  https://pip.pypa.io/en/stable/cli/pip_install/,
+  https://docs.npmjs.com/cli/v11/using-npm/config and
+  https://docs.npmjs.com/cli/v11/configuring-npm/npmrc, https://docs.python.org/3/using/cmdline.html,
+  https://nodejs.org/api/cli.html, https://man7.org/linux/man-pages/man8/ld.so.8.html and
+  https://keith.github.io/xcode-man-pages/dyld.1.html (raw pages), plus npm 11.12.1 run with
+  `env 'npm_config_...=...' npm config get`. Wrong: none of the 27 original names; but the matcher
+  was bypassable, because npm turns `_` in a `npm_config_*` key into `-` and accepts both, so
+  `NPM_CONFIG_REPLACE-REGISTRY-HOST` set the option and passed the check (now `-` is read as `_`).
+  Missing, now added: `UV_TORCH_BACKEND`, `UV_PROJECT`, `UV_WORKING_DIR`, `UV_WORKING_DIRECTORY`,
+  `UV_PYTHON`, `UV_PYTHON_SEARCH_PATH`, `UV_PYTHON_DOWNLOADS_JSON_URL`, `UV_PYPY_INSTALL_MIRROR`,
+  `UV_PYODIDE_INSTALL_MIRROR`, `UV_GRAALPY_INSTALL_MIRROR`, `UV_ASTRAL_MIRROR_URL`, `PIP_CONSTRAINT`,
+  `PIP_BUILD_CONSTRAINT`, `PIP_REQUIREMENT`, `PIP_PYTHON`, `NPM_CONFIG_PREFIX`,
+  `NPM_CONFIG_SCRIPT_SHELL`, `NPM_CONFIG_NODE_OPTIONS`, `NPM_CONFIG_NODE_GYP`, `NPM_CONFIG_GIT`,
+  `PYTHONUSERBASE`, `PYTHONPLATLIBDIR`, `PYTHONPYCACHEPREFIX`, `LD_AUDIT` and five more `DYLD_*`
+  search-path variables. Left out on purpose: `PATH`, `NODE_EXTRA_CA_CERTS` and other transport-trust
+  or proxy settings (CA, `strict-ssl`, `PIP_TRUSTED_HOST`, `UV_INSECURE_HOST`), credentials
+  (`UV_INDEX_<name>_USERNAME`), cache, logging and output variables, and `UV_NO_CONFIG`
+  (it only removes config). The scoped form `npm_config_@scope:registry` is not on the npm config
+  page; it is read by npm (confirmed by running it) and an environment variable may carry `@` and `:`
+  when set through `env(1)` or a process spawn.
 
 #### SEC-018: Deploy job runs install scripts while the deploy role's OIDC token is available
 

@@ -18,8 +18,9 @@ const PLAIN_COMMAND = /^[A-Za-z0-9][\w.-]*$/;
 const GENERIC_RUNNERS =
   /^(?:python[\d.]*|pypy[\d.]*|[a-z]*sh|env|node|nodejs|deno|bun|perl|ruby|php|lua|awk|sed|find|xargs|eval|exec|sudo|busybox|powershell|pwsh|npx|npm|pnpm|yarn|uv|uvx|pip[\d.]*|pipx|curl|wget)$/i;
 
-// Environment variables that redirect package resolution (index, registry and config-file
-// overrides) or make the launcher load other code. Names are compared case-insensitively.
+// Environment variables that redirect package resolution (index, registry, mirror and config-file
+// overrides), select the interpreter or project, or make the launcher load other code. Names are
+// compared upper-cased with `-` read as `_`, as npm reads `npm_config_*` keys.
 const RESOLUTION_ENV_KEYS: ReadonlySet<string> = new Set([
   "UV_INDEX",
   "UV_DEFAULT_INDEX",
@@ -30,29 +31,58 @@ const RESOLUTION_ENV_KEYS: ReadonlySet<string> = new Set([
   "UV_CONSTRAINT",
   "UV_OVERRIDE",
   "UV_BUILD_CONSTRAINT",
+  "UV_TORCH_BACKEND",
+  "UV_PROJECT",
+  "UV_WORKING_DIR",
+  "UV_WORKING_DIRECTORY",
+  "UV_PYTHON",
+  "UV_PYTHON_SEARCH_PATH",
+  "UV_PYTHON_DOWNLOADS_JSON_URL",
   "UV_PYTHON_INSTALL_MIRROR",
+  "UV_PYPY_INSTALL_MIRROR",
+  "UV_PYODIDE_INSTALL_MIRROR",
+  "UV_GRAALPY_INSTALL_MIRROR",
+  "UV_ASTRAL_MIRROR_URL",
   "PIP_INDEX_URL",
   "PIP_EXTRA_INDEX_URL",
   "PIP_FIND_LINKS",
   "PIP_CONFIG_FILE",
+  "PIP_CONSTRAINT",
+  "PIP_BUILD_CONSTRAINT",
+  "PIP_REQUIREMENT",
+  "PIP_PYTHON",
   "NPM_CONFIG_REGISTRY",
   "NPM_CONFIG_REPLACE_REGISTRY_HOST",
   "NPM_CONFIG_USERCONFIG",
   "NPM_CONFIG_GLOBALCONFIG",
+  "NPM_CONFIG_PREFIX",
+  "NPM_CONFIG_SCRIPT_SHELL",
+  "NPM_CONFIG_NODE_OPTIONS",
+  "NPM_CONFIG_NODE_GYP",
+  "NPM_CONFIG_GIT",
   "PYTHONPATH",
   "PYTHONSTARTUP",
   "PYTHONHOME",
+  "PYTHONUSERBASE",
+  "PYTHONPLATLIBDIR",
+  "PYTHONPYCACHEPREFIX",
   "NODE_OPTIONS",
   "NODE_PATH",
   "LD_PRELOAD",
+  "LD_AUDIT",
   "LD_LIBRARY_PATH",
   "DYLD_INSERT_LIBRARIES",
   "DYLD_LIBRARY_PATH",
+  "DYLD_FALLBACK_LIBRARY_PATH",
+  "DYLD_FRAMEWORK_PATH",
+  "DYLD_FALLBACK_FRAMEWORK_PATH",
+  "DYLD_VERSIONED_LIBRARY_PATH",
+  "DYLD_VERSIONED_FRAMEWORK_PATH",
 ]);
 const SCOPED_REGISTRY_ENV_KEY = /^NPM_CONFIG_@[^:]+:REGISTRY$/;
 
 const redirectsResolution = (key: string) => {
-  const name = key.toUpperCase();
+  const name = key.toUpperCase().replaceAll("-", "_");
   return RESOLUTION_ENV_KEYS.has(name) || SCOPED_REGISTRY_ENV_KEY.test(name);
 };
 
