@@ -51,6 +51,25 @@ describe("parseCentaurConfig", () => {
     });
   });
 
+  it.each([
+    ["context", { default: "transcript", scheduled: "fresh", transcript_max_chars: 100000 }],
+    [
+      "pull_requests",
+      { comment_new: true, existing: "bot", comment_authors: ["OWNER", "MEMBER", "COLLABORATOR"] },
+    ],
+    ["attachments", { outbound: false }],
+    ["execution", { mode: "pull_request" }],
+    ["chat_tools", { scope: "thread", max_threads: 20, max_messages: 50, slack_search: false }],
+    ["repository_instructions", { enabled: true, max_bytes: 32768, include_repo_root: false }],
+    ["skills", { builtin: true, consumer: true }],
+  ])("defaults the %s block the same whether omitted or empty", (section, documented) => {
+    const omitted = parseCentaurConfig(minimalConfig);
+    const empty = parseCentaurConfig(withExtra(`${section}: {}`));
+    for (const result of [omitted, empty]) {
+      expect(result).toMatchObject({ ok: true, config: { [section]: documented } });
+    }
+  });
+
   it("parses the skills block over its defaults", () => {
     expect(parseCentaurConfig(withExtra("skills: {consumer: false}"))).toMatchObject({
       ok: true,

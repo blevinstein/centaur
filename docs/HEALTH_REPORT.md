@@ -38,7 +38,7 @@ from that.
 | Security | needs attention | 1 high, 3 medium, 6 low, 1 info | 2026-11-26 |
 | Reliability | minor issues | 1 medium, 7 low, 1 info | 2026-11-26 |
 | Architecture | minor issues | 3 medium, 1 low | 2026-11-26 |
-| Code quality | minor issues | 3 low, 1 info | 2026-11-26 |
+| Code quality | minor issues | 2 low, 1 info | 2026-11-26 |
 | Testing | minor issues | 3 low, 1 info | 2026-11-26 |
 | Build & CI | minor issues | 1 medium, 4 low, 1 info | 2026-11-26 |
 | Dependencies | healthy | 3 info | 2026-11-26 |
@@ -62,7 +62,7 @@ findings are grouped at the end. Fixed and wontfix findings are listed in each a
 | ARCH-005 | medium | Three hand-rolled GitHub REST clients | M | open | decide |
 | SEC-008, 009, 011, 012, 015, 020 | low | OIDC trust breadth, first-come `register`, unverified approval summary, symlink writes, install scripts and MCP token scope, name-prefix IAM scoping | S-M | open | fix or decide |
 | REL-009, 013, REL-015..019 | low | Small races, unbounded reads and loops, no alarms | S-M | open | fix |
-| ARCH-008, CODE-006, 008, 009 | low | Bundle check by hand, duplicated shapes and literals, type holes | S | open | fix |
+| ARCH-008, CODE-008, 009 | low | Bundle check by hand, duplicated shapes and literals, type holes | S | open | fix |
 | TEST-008..010 | low | Scripted chats, Docker for every run, local harnesses | S-M | open | fix |
 | DOCS-011 | low | `AGENTS.md` repeats rules and is hard to navigate | M | open | fix |
 | CI-005, 006, 011 | low | Rollback zip expiry, no tags, redeploy of older commits | S | open | fix |
@@ -724,9 +724,10 @@ Most `AGENTS.md` "update N places" rules can be traced to ARCH-004 and 007 (ARCH
 #### CODE-006: Config schema repeats nested defaults
 
 - **Severity / confidence / effort:** low / likely / S
-- **Status:** open (first seen 2026-11-26)
+- **Status:** fixed (first seen 2026-11-26)
 - **Evidence:** `src/config/schema.ts:182-191, 209-222, 244-255`
 - **Recommendation:** use `.prefault({})` so the inner defaults apply.
+- **Resolution:** the nested sections (`context`, `pull_requests`, `attachments`, `execution`, `chat_tools`, `repository_instructions`, `skills`) use `.prefault({})`, so each default is written once on its field; the parsed output is unchanged.
 
 #### CODE-007: `src/workflows/program.ts` repeats URL, env and token plumbing
 

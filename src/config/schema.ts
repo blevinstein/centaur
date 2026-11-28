@@ -194,11 +194,7 @@ export const centaurConfigSchema = z
         scheduled: contextPolicy.default("fresh"),
         transcript_max_chars: z.number().int().positive().default(DEFAULT_TRANSCRIPT_MAX_CHARS),
       })
-      .default({
-        default: "transcript",
-        scheduled: "fresh",
-        transcript_max_chars: DEFAULT_TRANSCRIPT_MAX_CHARS,
-      }),
+      .prefault({}),
     provider: z.enum(PROVIDERS),
     model: modelId,
     fast_model: modelId.optional(),
@@ -225,17 +221,11 @@ export const centaurConfigSchema = z
           .min(1)
           .default([...DEFAULT_COMMENT_AUTHORS]),
       })
-      .default({
-        comment_new: true,
-        existing: "bot",
-        comment_authors: [...DEFAULT_COMMENT_AUTHORS],
-      }),
-    attachments: z
-      .strictObject({ outbound: z.boolean().default(false) })
-      .default({ outbound: false }),
+      .prefault({}),
+    attachments: z.strictObject({ outbound: z.boolean().default(false) }).prefault({}),
     execution: z
       .strictObject({ mode: z.enum(EXECUTION_MODES).default("pull_request") })
-      .default({ mode: "pull_request" }),
+      .prefault({}),
     chat_tools: z
       .strictObject({
         scope: z.enum(CHAT_TOOLS_SCOPES).default(DEFAULT_CHAT_TOOLS.scope),
@@ -253,20 +243,20 @@ export const centaurConfigSchema = z
           .default(DEFAULT_CHAT_TOOLS.max_messages),
         slack_search: z.boolean().default(DEFAULT_CHAT_TOOLS.slack_search),
       })
-      .default(DEFAULT_CHAT_TOOLS),
+      .prefault({}),
     repository_instructions: z
       .strictObject({
         enabled: z.boolean().default(true),
         max_bytes: z.number().int().min(1).max(262144).default(32768),
         include_repo_root: z.boolean().default(false),
       })
-      .default({ enabled: true, max_bytes: 32768, include_repo_root: false }),
+      .prefault({}),
     skills: z
       .strictObject({
         builtin: z.boolean().default(true),
         consumer: z.boolean().default(true),
       })
-      .default({ builtin: true, consumer: true }),
+      .prefault({}),
     persona: repoPath.default(".centaur/persona.md"),
     instructions: instructionsSchema.default({}),
     prompts: z.record(slug, promptSchema).default({}),
