@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Exec } from "../src/workflows/aws.js";
-import { stepEnvsRunning } from "./action-fixtures.js";
+import { stepEnvsRunning } from "./helpers/action-fixtures.js";
 import { DIRECT_EXECUTION } from "./helpers/config-fixtures.js";
 import { commitFile, createClone, git } from "./helpers/git-fixtures.js";
 import { LEAKY_THREAD } from "./helpers/log-redaction-fixtures.js";

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { assertSingleConfigStyle, findConfigFile } from "../src/workflows/config-file.js";
-import { loadWorkflow } from "./action-fixtures.js";
+import { loadWorkflow } from "./helpers/action-fixtures.js";
 import {
   installSelfInstructions,
   loadSelfConfig,

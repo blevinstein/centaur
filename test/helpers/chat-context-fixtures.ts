@@ -1,5 +1,6 @@
 import type { StateAdapter } from "chat";
 import { vi } from "vitest";
+import { postInThread } from "../../src/lambda/channel-history.js";
 import type { PosterChat, PosterDeps } from "../../src/lambda/poster.js";
 import {
   GARDEN_REPOSITORY,
@@ -8,6 +9,8 @@ import {
   SLACK_CHANNEL_ID,
   TOPIC_ID,
 } from "./poster-fixtures.js";
+import { realTelegramChat } from "./real-chat-fixtures.js";
+import { fakeLogger } from "./receiver-fixtures.js";
 
 export const NOTES_REPOSITORY = "octo/notes";
 export const ENROLLED_USER = "1001";
@@ -137,4 +140,12 @@ export async function contextSetup(
     channelId: platform === "slack" ? SLACK_CHANNEL : GARDEN_CHANNEL,
   });
   return { ...setup, listThreads, fetchChannelMessages };
+}
+
+export async function historySetup() {
+  const real = await realTelegramChat();
+  const context = await contextSetup({ chat: real.chat as never });
+  const post = (threadId: string, text: string) =>
+    postInThread({ chat: real.chat, botName: "garden", logger: fakeLogger() }, threadId, text);
+  return { ...real, ...context, post };
 }

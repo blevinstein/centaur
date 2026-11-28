@@ -1,6 +1,6 @@
 import { createMemoryState } from "@chat-adapter/state-memory";
 import { vi } from "vitest";
-import type { Platform } from "../../src/config/index.js";
+import type { BotMessages, Platform, RespondTo } from "../../src/config/index.js";
 import { createAccessResolver } from "../../src/lambda/access.js";
 import { createAccessDecisions } from "../../src/lambda/access-decisions.js";
 import { adminParameter, encodeEntry } from "../../src/lambda/access-entries.js";
@@ -8,6 +8,7 @@ import {
   type AccessRequestLimits,
   createAccessRequestStore,
 } from "../../src/lambda/access-request-store.js";
+import type { AccessRequester } from "../../src/lambda/access-requests.js";
 import {
   createAccessRequester,
   createApproverRequester,
@@ -16,6 +17,7 @@ import {
 } from "../../src/lambda/access-requests.js";
 import { telegramAdminChannel } from "../../src/lambda/admin-channel.js";
 import { encodeClaim } from "../../src/lambda/admin-claim-record.js";
+import type { AdminClaimer } from "../../src/lambda/admin-claims.js";
 import { createAdminClaimer } from "../../src/lambda/admin-claims.js";
 import { registerAdminHandlers } from "../../src/lambda/admin-handlers.js";
 import { type ApprovalState, showApprovalState } from "../../src/lambda/approval-reactions.js";
@@ -30,8 +32,10 @@ import {
   withFailureNotice,
 } from "../../src/lambda/dispatch-failure-notice.js";
 import { createMessageHandler } from "../../src/lambda/message-handler.js";
+import type { ThreadMetaStore } from "../../src/lambda/thread-meta.js";
 import { ownershipSettings } from "./ownership-fixtures.js";
 import {
+  accessFor,
   fakeAttachments,
   fakeDispatcher,
   fakeLogger,
@@ -384,6 +388,18 @@ export interface ApproverRouteResult {
 const fellThroughOf = async (h: ApproverHarness): Promise<boolean> =>
   (await h.approverCommand.mock.results.at(-1)?.value) === undefined;
 
+/** The handler registered for `command`, whatever the registration order. */
+export const slashHandler = (
+  chat: { onSlashCommand: { mock: { calls: unknown[][] } } },
+  command: string,
+) => {
+  const call = chat.onSlashCommand.mock.calls.find(([names]) =>
+    (names as string[]).includes(command),
+  );
+  if (!call) throw new Error(`no slash handler registered for ${command}`);
+  return call[1] as (event: unknown) => Promise<void>;
+};
+
 /** The Telegram route: the `/approver <sub>` slash handler. */
 export async function viaSlashCommand(
   h: ApproverHarness,
@@ -392,9 +408,7 @@ export async function viaSlashCommand(
 ): Promise<ApproverRouteResult> {
   const chat = { onReaction: vi.fn(), onSlashCommand: vi.fn(), processMessage: vi.fn() };
   registerAdminHandlers(chat, telegramAdminChannel, h.decisions, vi.fn(), h.approverCommand);
-  const handler = chat.onSlashCommand.mock.calls.find(([names]) =>
-    names.includes("/approver"),
-  )?.[1];
+  const handler = slashHandler(chat, "/approver");
   const post = vi.fn();
   await handler({
     command: "/approver",
@@ -470,3 +484,58 @@ export async function slackApproverHarness({ approvers = [] }: { approvers?: str
     params.values[approverParameter(SLACK_BOT.name, SLACK_BOT.platform, userId)];
   return { ...h, params, resolveAccess, approverCommand, approverEntry };
 }
+
+export function messageHandlerSetup(
+  access = accessFor(),
+  respondTo: RespondTo | null = "mention",
+  threadMeta: Pick<ThreadMetaStore, "read"> = noThreadMeta(),
+  botMessages: BotMessages = "ignore",
+) {
+  const claimAdmin = vi.fn<AdminClaimer>(async () => "claimed");
+  const dispatcher = fakeDispatcher();
+  const logger = fakeLogger();
+  const attachments = fakeAttachments();
+  const searchTokens = noSearchTokens();
+  const requestAccess = vi.fn<AccessRequester>(async () => false);
+  const handle = createMessageHandler({
+    bot: GARDEN_BOT,
+    resolveAccess: access,
+    requestAccess,
+    attachments,
+    claimAdmin,
+    resolveSettings: async () =>
+      respondTo ? ownershipSettings(respondTo, botMessages) : undefined,
+    dispatcher,
+    threadMeta,
+    searchTokens,
+    logger,
+  });
+  return {
+    handle,
+    dispatcher,
+    logger,
+    access,
+    requestAccess,
+    claimAdmin,
+    attachments,
+    searchTokens,
+  };
+}
+
+export const adminHandlersWire = (commands: boolean) => {
+  const decisions = {
+    fromReaction: vi.fn(async () => {}),
+    fromCommand: vi.fn(async () => "done" as string | undefined),
+  };
+  const chat = { onReaction: vi.fn(), onSlashCommand: vi.fn(), processMessage: vi.fn() };
+  const claimAdmin = vi.fn(async () => "claimed" as string | undefined);
+  const approverCommand = vi.fn(async () => "approver reply" as string | undefined);
+  registerAdminHandlers(
+    chat,
+    { ...telegramAdminChannel, commands },
+    decisions,
+    claimAdmin,
+    approverCommand,
+  );
+  return { chat, decisions, claimAdmin, approverCommand };
+};

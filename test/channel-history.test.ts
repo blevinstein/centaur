@@ -1,32 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { postInThread } from "../src/lambda/channel-history.js";
 import {
-  contextSetup,
   ENROLLED_USER,
   GARDEN_THREAD,
+  historySetup,
   TELEGRAM_TARGET,
 } from "./helpers/chat-context-fixtures.js";
 import { TAIL_BOT } from "./helpers/chat-tail-fixtures.js";
 import { createTailHarness } from "./helpers/cli.js";
-import { realTelegramChat } from "./helpers/real-chat-fixtures.js";
-import { fakeLogger } from "./helpers/receiver-fixtures.js";
 
 const LIST = { operation: "list-threads", ...TELEGRAM_TARGET } as const;
 const READ = { operation: "read-channel", ...TELEGRAM_TARGET } as const;
 const BOT_ONLY_THREAD = "telegram:-100500:88";
 const nowSeconds = () => Math.floor(Date.now() / 1000);
 
-async function setup() {
-  const real = await realTelegramChat();
-  const context = await contextSetup({ chat: real.chat as never });
-  const post = (threadId: string, text: string) =>
-    postInThread({ chat: real.chat, botName: "garden", logger: fakeLogger() }, threadId, text);
-  return { ...real, ...context, post };
-}
-
 describe("Telegram chat history on the real Chat and DynamoDB state", () => {
   it("read-channel returns an incoming message stored at chat level", async () => {
-    const { poster, receive } = await setup();
+    const { poster, receive } = await historySetup();
     await receive({ text: "hello", topic: 77 });
 
     const result = await poster(READ);
@@ -38,7 +27,7 @@ describe("Telegram chat history on the real Chat and DynamoDB state", () => {
   });
 
   it("read-channel returns the bot's own post as from the bot, newest first", async () => {
-    const { poster, receive, post } = await setup();
+    const { poster, receive, post } = await historySetup();
     await receive({ text: "question", topic: 77, date: nowSeconds() - 60 });
     await post(GARDEN_THREAD, "answer");
 
@@ -53,7 +42,7 @@ describe("Telegram chat history on the real Chat and DynamoDB state", () => {
   });
 
   it("list-threads includes a thread that holds only a bot post", async () => {
-    const { poster, receive, post } = await setup();
+    const { poster, receive, post } = await historySetup();
     await receive({ text: "question", topic: 77 });
     await post(BOT_ONLY_THREAD, "scheduled hello");
 
@@ -70,7 +59,7 @@ describe("Telegram chat history on the real Chat and DynamoDB state", () => {
   });
 
   it("read-channel honors limit and before", async () => {
-    const { poster, receive } = await setup();
+    const { poster, receive } = await historySetup();
     const base = nowSeconds() - 3600;
     for (const [index, text] of ["one", "two", "three"].entries()) {
       await receive({ text, topic: 77, date: base + index * 60 });
@@ -87,7 +76,7 @@ describe("Telegram chat history on the real Chat and DynamoDB state", () => {
   });
 
   it("chat tail shows the bot's post and the user's message through the same reader", async () => {
-    const { access, receive, post } = await setup();
+    const { access, receive, post } = await historySetup();
     await receive({ text: "question", topic: 77, date: nowSeconds() - 120 });
     await post(GARDEN_THREAD, "answer");
     const cli = await createTailHarness(["telegram"], { chatAccess: access });

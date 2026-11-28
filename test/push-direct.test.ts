@@ -1,31 +1,12 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import type { Exec } from "../src/workflows/aws.js";
 import { isProtectedPath, pushDirect } from "../src/workflows/push-direct.js";
-import { createClone, git } from "./helpers/git-fixtures.js";
-
-const RUN_URL = "https://github.com/o/r/actions/runs/9";
-
-const setup = async () => {
-  const clone = await createClone();
-  const push = (exec?: Exec) =>
-    pushDirect({
-      workspace: clone.work,
-      defaultBranch: "main",
-      message: "Add salad",
-      runUrl: RUN_URL,
-      tempDir: clone.base,
-      exec,
-    });
-  const mainFile = (file: string) => clone.remoteFile(file, "main");
-  const mainLog = () => clone.remoteLog("main");
-  return { ...clone, push, mainFile, mainLog };
-};
+import { git, pushDirectSetup, RUN_URL } from "./helpers/git-fixtures.js";
 
 describe("pushDirect", () => {
   it("lands the changes on the default branch with a run-URL footer", async () => {
-    const { work, write, push, advanceRemote, mainFile, mainLog, remote } = await setup();
+    const { work, write, push, advanceRemote, mainFile, mainLog, remote } = await pushDirectSetup();
     await advanceRemote("other.md", "elsewhere\n", "main");
     await write("plan.md", "tomatoes\nbasil\n");
 
@@ -39,7 +20,7 @@ describe("pushDirect", () => {
   });
 
   it("reports the pushed commit", async () => {
-    const { write, push, remote } = await setup();
+    const { write, push, remote } = await pushDirectSetup();
     await write("new.md", "hello\n");
 
     const result = await push();
@@ -51,7 +32,7 @@ describe("pushDirect", () => {
   });
 
   it("pushes nothing for an empty patch", async () => {
-    const { push, mainLog } = await setup();
+    const { push, mainLog } = await pushDirectSetup();
     const before = await mainLog();
 
     await expect(push()).resolves.toEqual({ ok: true, commits: 0 });
@@ -59,7 +40,7 @@ describe("pushDirect", () => {
   });
 
   it("falls back on a conflict with the default branch", async () => {
-    const { write, push, advanceRemote, mainLog } = await setup();
+    const { write, push, advanceRemote, mainLog } = await pushDirectSetup();
     await advanceRemote("plan.md", "potatoes\n", "main");
     const before = await mainLog();
     await write("plan.md", "peppers\n");
@@ -69,7 +50,7 @@ describe("pushDirect", () => {
   });
 
   it("retries once when the branch moved and then succeeds", async () => {
-    const { write, push, raceFetches, mainFile } = await setup();
+    const { write, push, raceFetches, mainFile } = await pushDirectSetup();
     await write("plan.md", "tomatoes\nbasil\n");
 
     await expect(push(raceFetches("main", 1))).resolves.toMatchObject({ ok: true, commits: 1 });
@@ -78,7 +59,7 @@ describe("pushDirect", () => {
   });
 
   it("falls back when the branch moves again on the retry", async () => {
-    const { write, push, raceFetches, mainFile } = await setup();
+    const { write, push, raceFetches, mainFile } = await pushDirectSetup();
     await write("plan.md", "tomatoes\nbasil\n");
 
     await expect(push(raceFetches("main", 2))).resolves.toEqual({
@@ -89,7 +70,7 @@ describe("pushDirect", () => {
   });
 
   it("falls back when the remote rejects the push", async () => {
-    const { write, push, rejectPushes, mainLog } = await setup();
+    const { write, push, rejectPushes, mainLog } = await pushDirectSetup();
     await rejectPushes();
     const before = await mainLog();
     await write("plan.md", "changed\n");
@@ -101,7 +82,7 @@ describe("pushDirect", () => {
   it.each([".github/workflows/ci.yml", ".centaur.yml", "apps/x/.centaur/config.yml"])(
     "falls back without pushing when the diff touches %s",
     async (path) => {
-      const { write, push, mainLog } = await setup();
+      const { write, push, mainLog } = await pushDirectSetup();
       const before = await mainLog();
       await write("fine.md", "ok\n");
       await write(path, "x\n");
@@ -150,7 +131,7 @@ describe("pushDirect", () => {
   });
 
   it("rejects an unsafe default branch name", async () => {
-    const { work, base } = await setup();
+    const { work, base } = await pushDirectSetup();
     await expect(
       pushDirect({
         workspace: work,

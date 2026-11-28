@@ -1,15 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { createCliHarness } from "./helpers/cli.js";
+import { connectedCliHarness, createCliHarness } from "./helpers/cli.js";
 import { chatIdAt } from "./helpers/destination-fixtures.js";
 
 const TOKEN_PARAMETER = "/centaur/bots/garden/platforms/telegram/token";
 const approvedChat = (id: string) => `/centaur/bots/garden/platforms/telegram/approved-chats/${id}`;
-
-async function harnessWithBot() {
-  const cli = createCliHarness();
-  await cli.connect("garden", "telegram");
-  return cli;
-}
 
 describe("admin", () => {
   it("sets, shows and removes the admin per platform", async () => {
@@ -39,7 +33,7 @@ describe("admin", () => {
 
 describe("access", () => {
   it.each(["chat", "user"])("approves, lists and revokes a %s", async (kind) => {
-    const cli = await harnessWithBot();
+    const cli = await connectedCliHarness();
 
     await cli.run("access", "approve", "garden", kind, "42", "--name", "Garden Club");
     const stored = JSON.parse(
@@ -56,7 +50,7 @@ describe("access", () => {
   });
 
   it("blocks by removing the approval, and unblocking does not restore it", async () => {
-    const cli = await harnessWithBot();
+    const cli = await connectedCliHarness();
     await cli.run("access", "approve", "garden", "user", "42");
 
     await cli.run("access", "block", "garden", "user", "42");
@@ -71,7 +65,7 @@ describe("access", () => {
   });
 
   it("refuses to block the platform admin", async () => {
-    const cli = await harnessWithBot();
+    const cli = await connectedCliHarness();
     await cli.run("admin", "set", "--telegram", "5001");
 
     await expect(cli.run("access", "block", "garden", "user", "5001")).rejects.toThrow(
@@ -92,7 +86,7 @@ describe("access", () => {
   });
 
   it("blocks a subject that was never approved", async () => {
-    const cli = await harnessWithBot();
+    const cli = await connectedCliHarness();
     await cli.run("access", "block", "garden", "chat", "-1");
     expect(
       await cli.store.get("/centaur/bots/garden/platforms/telegram/blocked/chat/-1"),
@@ -100,7 +94,7 @@ describe("access", () => {
   });
 
   it("says when nothing is approved or blocked", async () => {
-    const cli = await harnessWithBot();
+    const cli = await connectedCliHarness();
     await cli.run("access", "list", "garden");
     expect(cli.output.at(-1)).toBe('Nothing approved or blocked for "garden".');
   });
@@ -111,7 +105,7 @@ describe("access", () => {
     [["access", "revoke", "garden", "chat", "1"], /Approved chat 1 not found/],
     [["access", "unblock", "garden", "user", "1"], /Blocked user 1 not found/],
   ])("rejects %j", async (args, message) => {
-    const cli = await harnessWithBot();
+    const cli = await connectedCliHarness();
     await expect(cli.run(...args)).rejects.toThrow(message);
   });
 });
@@ -120,7 +114,7 @@ describe("destinations on approval", () => {
   const DESTINATION = "/centaur/chats/telegram/garden-club";
 
   it("creates a destination record from the name and records its name on the approval", async () => {
-    const cli = await harnessWithBot();
+    const cli = await connectedCliHarness();
 
     await cli.run("access", "approve", "garden", "chat", "-100500", "--name", "Garden Club");
 
@@ -141,7 +135,7 @@ describe("destinations on approval", () => {
     ["without a name", [], "chat-0500"],
     ["from a name that has no letters or digits", ["--name", "!!!"], "chat-0500"],
   ])("falls back to the last digits of the chat ID %s", async (_name, flags, destinationName) => {
-    const cli = await harnessWithBot();
+    const cli = await connectedCliHarness();
 
     await cli.run("access", "approve", "garden", "chat", "-100500", ...flags);
 
@@ -149,7 +143,7 @@ describe("destinations on approval", () => {
   });
 
   it("adds a numeric suffix when the derived name holds another chat", async () => {
-    const cli = await harnessWithBot();
+    const cli = await connectedCliHarness();
     await cli.store.put("/centaur/chats/telegram/garden-club", "-1", { secure: false });
     await cli.run("access", "approve", "garden", "chat", "-100500", "--name", "Garden Club");
 
@@ -158,7 +152,7 @@ describe("destinations on approval", () => {
   });
 
   it("reuses the destination that already holds the chat", async () => {
-    const cli = await harnessWithBot();
+    const cli = await connectedCliHarness();
     await cli.store.put("/centaur/chats/telegram/household", "-100500", { secure: false });
 
     await cli.run("access", "approve", "garden", "chat", "-100500", "--name", "Garden Club");
@@ -169,7 +163,7 @@ describe("destinations on approval", () => {
   });
 
   it("scopes destinations to the connection, so each platform reuses a name", async () => {
-    const cli = await harnessWithBot();
+    const cli = await connectedCliHarness();
     await cli.connect("garden", "slack");
     await cli.store.put("/centaur/chats/telegram/household", "-1", { secure: false });
 
@@ -190,7 +184,7 @@ describe("destinations on approval", () => {
   });
 
   it("no longer accepts --alias or the chat command group", async () => {
-    const cli = await harnessWithBot();
+    const cli = await connectedCliHarness();
 
     await expect(
       cli.run("access", "approve", "garden", "chat", "-100500", "--alias", "weekly"),
@@ -199,7 +193,7 @@ describe("destinations on approval", () => {
   });
 
   it("asks for --platform when approving on a bot with several connections", async () => {
-    const cli = await harnessWithBot();
+    const cli = await connectedCliHarness();
     await cli.connect("garden", "slack");
 
     await expect(cli.run("access", "approve", "garden", "chat", "-100500")).rejects.toThrow(
@@ -208,7 +202,7 @@ describe("destinations on approval", () => {
   });
 
   it("keeps the destination when the approval is revoked", async () => {
-    const cli = await harnessWithBot();
+    const cli = await connectedCliHarness();
     await cli.run("access", "approve", "garden", "chat", "-100500", "--name", "Garden Club");
 
     await cli.run("access", "revoke", "garden", "chat", "-100500");
@@ -222,7 +216,7 @@ describe("access with several connections", () => {
     `/centaur/bots/garden/platforms/${platform}/approved-users/${id}`;
 
   async function harnessWithTwoConnections() {
-    const cli = await harnessWithBot();
+    const cli = await connectedCliHarness();
     await cli.connect("garden", "slack");
     return cli;
   }
@@ -262,7 +256,7 @@ describe("access with several connections", () => {
   });
 
   it("refuses a platform the bot is not on", async () => {
-    const cli = await harnessWithBot();
+    const cli = await connectedCliHarness();
     await expect(
       cli.run("access", "approve", "garden", "user", "1", "--platform", "slack"),
     ).rejects.toThrow(/no slack connection/);

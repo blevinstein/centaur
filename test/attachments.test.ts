@@ -1,12 +1,7 @@
 import type { Message } from "chat";
-import { describe, expect, it, vi } from "vitest";
-import {
-  attachmentPrefix,
-  createAttachmentStore,
-  MAX_ATTACHMENT_BYTES,
-  type ObjectStore,
-} from "../src/lambda/attachments.js";
-import { fakeMessage } from "./helpers/receiver-fixtures.js";
+import { describe, expect, it } from "vitest";
+import { attachmentPrefix, MAX_ATTACHMENT_BYTES } from "../src/lambda/attachments.js";
+import { attachmentStoreSetup, fakeMessage } from "./helpers/receiver-fixtures.js";
 
 const PHOTO_BYTES = Buffer.from("jpeg-bytes");
 const THREAD = "telegram:-100500:7";
@@ -31,20 +26,9 @@ const pdf = (overrides: Record<string, unknown> = {}) => ({
 const messageWith = (...attachments: unknown[]) =>
   ({ ...fakeMessage({ attachments }), threadId: THREAD }) as unknown as Message;
 
-function setup() {
-  const objects = new Map<string, { body: Buffer; contentType: string }>();
-  const store: ObjectStore = {
-    put: vi.fn(async (key, body, contentType) => {
-      objects.set(key, { body, contentType });
-    }),
-    list: vi.fn(async (prefix) => [...objects.keys()].filter((key) => key.startsWith(prefix))),
-  };
-  return { objects, store, attachments: createAttachmentStore(store) };
-}
-
 describe("attachment store", () => {
   it("stores each image under the bot and thread, keyed by message and index", async () => {
-    const { objects, attachments } = setup();
+    const { objects, attachments } = attachmentStoreSetup();
 
     const saved = await attachments.save(
       "garden",
@@ -61,7 +45,7 @@ describe("attachment store", () => {
   });
 
   it("treats a photo with no mime type as a JPEG and accepts image files", async () => {
-    const { objects, attachments } = setup();
+    const { objects, attachments } = attachmentStoreSetup();
 
     await attachments.save(
       "garden",
@@ -72,7 +56,7 @@ describe("attachment store", () => {
   });
 
   it("stores a PDF next to images", async () => {
-    const { objects, attachments } = setup();
+    const { objects, attachments } = attachmentStoreSetup();
 
     await attachments.save("garden", messageWith(photo(), pdf()));
 
@@ -81,7 +65,7 @@ describe("attachment store", () => {
   });
 
   it("drops a file named .pdf whose bytes are not a PDF", async () => {
-    const { objects, attachments } = setup();
+    const { objects, attachments } = attachmentStoreSetup();
 
     const saved = await attachments.save(
       "garden",
@@ -98,7 +82,7 @@ describe("attachment store", () => {
     ["a PDF named like another type", { ...pdf(), name: "recipe.exe" }],
     ["an unreadable image format", { type: "image", mimeType: "image/heic" }],
   ])("ignores %s", async (_name, attachment) => {
-    const { objects, attachments } = setup();
+    const { objects, attachments } = attachmentStoreSetup();
 
     await attachments.save("garden", messageWith(photo(attachment)));
 
@@ -106,7 +90,7 @@ describe("attachment store", () => {
   });
 
   it("reads bytes from inline data when there is no fetcher", async () => {
-    const { objects, attachments } = setup();
+    const { objects, attachments } = attachmentStoreSetup();
 
     await attachments.save(
       "garden",
@@ -133,7 +117,7 @@ describe("attachment store", () => {
       }),
     ],
   ])("rejects an image that %s, storing nothing", async (_name, attachment) => {
-    const { objects, attachments } = setup();
+    const { objects, attachments } = attachmentStoreSetup();
 
     await expect(attachments.save("garden", messageWith(attachment))).rejects.toThrow();
 
@@ -141,7 +125,7 @@ describe("attachment store", () => {
   });
 
   it("looks up a thread's stored images by message, without confusing similar IDs", async () => {
-    const { attachments } = setup();
+    const { attachments } = attachmentStoreSetup();
     await attachments.save("garden", messageWith(photo()));
     await attachments.save("garden", {
       ...messageWith(photo()),

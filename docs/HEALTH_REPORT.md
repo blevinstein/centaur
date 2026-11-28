@@ -39,7 +39,7 @@ from that.
 | Reliability | minor issues | 1 medium, 7 low, 1 info | 2026-11-26 |
 | Architecture | minor issues | 3 medium, 1 low | 2026-11-26 |
 | Code quality | minor issues | 3 low, 1 info | 2026-11-26 |
-| Testing | minor issues | 4 low, 1 info | 2026-11-26 |
+| Testing | minor issues | 3 low, 1 info | 2026-11-26 |
 | Build & CI | minor issues | 1 medium, 4 low, 1 info | 2026-11-26 |
 | Dependencies | healthy | 3 info | 2026-11-26 |
 | Docs & DX | minor issues | 1 medium, 1 low | 2026-11-26 |
@@ -63,7 +63,7 @@ findings are grouped at the end. Fixed and wontfix findings are listed in each a
 | SEC-008, 009, 011, 012, 015, 020 | low | OIDC trust breadth, first-come `register`, unverified approval summary, symlink writes, install scripts and MCP token scope, name-prefix IAM scoping | S-M | open | fix or decide |
 | REL-009, 013, REL-015..019 | low | Small races, unbounded reads and loops, no alarms | S-M | open | fix |
 | ARCH-008, CODE-006, 008, 009 | low | Bundle check by hand, duplicated shapes and literals, type holes | S | open | fix |
-| TEST-008..011 | low | Scripted chats, Docker for every run, local harnesses | S-M | open | fix |
+| TEST-008..010 | low | Scripted chats, Docker for every run, local harnesses | S-M | open | fix |
 | DOCS-011 | low | `AGENTS.md` repeats rules and is hard to navigate | M | open | fix |
 | CI-005, 006, 011 | low | Rollback zip expiry, no tags, redeploy of older commits | S | open | fix |
 
@@ -862,16 +862,18 @@ The bodies of the largest suites were not read.
 #### TEST-010: Local harnesses in test files
 
 - **Severity / confidence / effort:** low / confirmed / S
-- **Status:** open (first seen 2026-11-26)
-- **Evidence:** `setup`-style harnesses in `message-handler`, `telegram-start`,
-  `chat-dynamodb-state`, `channel-history`, `attachments`, `cli-access` and `push-direct` tests.
-  Also, `test/action-fixtures.ts` sits outside `test/helpers/`.
+- **Status:** partly fixed (first seen 2026-11-26). `action-fixtures.ts` moved to `test/helpers/`;
+  the `message-handler`, `attachments`, `channel-history`, `cli-access` and `push-direct` harnesses
+  moved into existing helper files. Remaining: `startUpdate` in `telegram-start.test.ts` and
+  `freshState` and the fake-chat wiring in `chat-dynamodb-state.test.ts`.
+- **Evidence:** `setup`-style harnesses defined in test files.
 
 #### TEST-011: `admin-handlers.test.ts` depends on registration order
 
 - **Severity / confidence / effort:** low / confirmed / S
-- **Status:** open (first seen 2026-11-26)
-- **Evidence:** the test picks handlers by index, `onSlashCommand.mock.calls[0..2]`.
+- **Status:** fixed (first seen 2026-11-26)
+- **Evidence:** the test picked handlers by index, `onSlashCommand.mock.calls[0..2]`; it now looks
+  each up by the command it handles (`slashHandler`, `test/helpers/access-fixtures.ts`).
 
 #### TEST-012: Test hygiene
 

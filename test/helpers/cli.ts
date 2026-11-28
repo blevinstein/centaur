@@ -109,3 +109,10 @@ export async function createApproverHarness(platforms: Platform[] = ["telegram"]
   }
   return cli;
 }
+
+/** A harness with `garden` connected on Telegram. */
+export async function connectedCliHarness() {
+  const cli = createCliHarness();
+  await cli.connect("garden", "telegram");
+  return cli;
+}

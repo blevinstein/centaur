@@ -2,6 +2,9 @@ import { appendFile, chmod, copyFile, mkdir, mkdtemp, writeFile } from "node:fs/
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { type Exec, execCommand } from "../../src/workflows/aws.js";
+import { pushDirect } from "../../src/workflows/push-direct.js";
+
+export const RUN_URL = "https://github.com/o/r/actions/runs/9";
 
 export const git = (cwd: string, ...args: string[]) =>
   execCommand("git", ["-C", cwd, "-c", "user.name=t", "-c", "user.email=t@t", ...args]);
@@ -104,3 +107,19 @@ export async function commitFile(work: string, file: string, content: string) {
   await git(work, "add", file);
   await git(work, "commit", "-m", `add ${file}`);
 }
+
+export const pushDirectSetup = async () => {
+  const clone = await createClone();
+  const push = (exec?: Exec) =>
+    pushDirect({
+      workspace: clone.work,
+      defaultBranch: "main",
+      message: "Add salad",
+      runUrl: RUN_URL,
+      tempDir: clone.base,
+      exec,
+    });
+  const mainFile = (file: string) => clone.remoteFile(file, "main");
+  const mainLog = () => clone.remoteLog("main");
+  return { ...clone, push, mainFile, mainLog };
+};

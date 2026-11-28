@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { loadAction } from "./action-fixtures.js";
+import { loadAction } from "./helpers/action-fixtures.js";
 
 const steps = loadAction("turn").runs.steps;
 const SIDE_EFFECTS = ["push-existing", "push-direct", "finish"];

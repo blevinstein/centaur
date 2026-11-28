@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { defaultTimeoutMinutes, loadWorkflow } from "./action-fixtures.js";
+import { defaultTimeoutMinutes, loadWorkflow } from "./helpers/action-fixtures.js";
 
 describe.each(["centaur-turn.yml", "centaur-comment-turn.yml"])("%s", (file) => {
   const workflow = loadWorkflow(file);

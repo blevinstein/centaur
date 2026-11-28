@@ -1,70 +1,20 @@
-import { describe, expect, it, vi } from "vitest";
-import type { BotMessages, RespondTo } from "../src/config/index.js";
-import type { AccessRequester } from "../src/lambda/access-requests.js";
-import type { AdminClaimer } from "../src/lambda/admin-claims.js";
-import {
-  ATTACHMENT_FAILURE_TEXT,
-  createMessageHandler,
-  REFUSAL_TEXT,
-} from "../src/lambda/message-handler.js";
-import type { ThreadMetaStore } from "../src/lambda/thread-meta.js";
+import { describe, expect, it } from "vitest";
+import { ATTACHMENT_FAILURE_TEXT, REFUSAL_TEXT } from "../src/lambda/message-handler.js";
 import { threadKey } from "../src/thread-key.js";
-import { ownershipSettings } from "./helpers/ownership-fixtures.js";
+import { messageHandlerSetup } from "./helpers/access-fixtures.js";
 import {
   accessFor,
-  fakeAttachments,
-  fakeDispatcher,
-  fakeLogger,
   fakeMessage,
   fakeThread,
-  GARDEN_BOT,
   GROUP_CHAT_ID,
   MESSAGE_TEXT,
-  noSearchTokens,
   STRANGER_USER_ID,
 } from "./helpers/receiver-fixtures.js";
 import { memoryThreadMeta, noThreadMeta } from "./helpers/thread-meta-fixtures.js";
 
-function setup(
-  access = accessFor(),
-  respondTo: RespondTo | null = "mention",
-  threadMeta: Pick<ThreadMetaStore, "read"> = noThreadMeta(),
-  botMessages: BotMessages = "ignore",
-) {
-  const claimAdmin = vi.fn<AdminClaimer>(async () => "claimed");
-  const dispatcher = fakeDispatcher();
-  const logger = fakeLogger();
-  const attachments = fakeAttachments();
-  const searchTokens = noSearchTokens();
-  const requestAccess = vi.fn<AccessRequester>(async () => false);
-  const handle = createMessageHandler({
-    bot: GARDEN_BOT,
-    resolveAccess: access,
-    requestAccess,
-    attachments,
-    claimAdmin,
-    resolveSettings: async () =>
-      respondTo ? ownershipSettings(respondTo, botMessages) : undefined,
-    dispatcher,
-    threadMeta,
-    searchTokens,
-    logger,
-  });
-  return {
-    handle,
-    dispatcher,
-    logger,
-    access,
-    requestAccess,
-    claimAdmin,
-    attachments,
-    searchTokens,
-  };
-}
-
 describe("message handler", () => {
   it("ignores a message on a connection the registry does not list", async () => {
-    const { handle, dispatcher } = setup(accessFor(), null);
+    const { handle, dispatcher } = messageHandlerSetup(accessFor(), null);
     const { thread, addReaction } = fakeThread();
 
     await handle(thread, fakeMessage({ isMention: true }));
@@ -76,7 +26,7 @@ describe("message handler", () => {
     const threadMeta = await memoryThreadMeta();
     const { thread } = fakeThread();
     await threadMeta.write(thread.id, { setBy: "start-thread", context: "resume" });
-    const { handle, dispatcher } = setup(accessFor(), "mention", threadMeta);
+    const { handle, dispatcher } = messageHandlerSetup(accessFor(), "mention", threadMeta);
 
     await handle(thread, fakeMessage({ isMention: false }));
 
@@ -84,7 +34,7 @@ describe("message handler", () => {
   });
 
   it("ignores an unaddressed message in a thread with no thread-meta record or state", async () => {
-    const { handle, dispatcher } = setup();
+    const { handle, dispatcher } = messageHandlerSetup();
     const { thread } = fakeThread();
 
     await handle(thread, fakeMessage({ isMention: false }));
@@ -93,7 +43,7 @@ describe("message handler", () => {
   });
 
   it("reacts then dispatches IDs only for an allowed sender mentioning the bot", async () => {
-    const { handle, dispatcher } = setup();
+    const { handle, dispatcher } = messageHandlerSetup();
     const { thread, addReaction } = fakeThread();
     const message = fakeMessage({ isMention: true });
 
@@ -113,7 +63,7 @@ describe("message handler", () => {
   });
 
   it("stores attachments before reacting and dispatching", async () => {
-    const { handle, dispatcher, attachments } = setup();
+    const { handle, dispatcher, attachments } = messageHandlerSetup();
     const { thread, addReaction } = fakeThread();
     const message = fakeMessage({ isMention: true, attachments: [{ type: "image" }] });
 
@@ -126,7 +76,7 @@ describe("message handler", () => {
   });
 
   it("tells the sender and does not dispatch when storing attachments fails", async () => {
-    const { handle, dispatcher, attachments, logger } = setup();
+    const { handle, dispatcher, attachments, logger } = messageHandlerSetup();
     attachments.save.mockRejectedValueOnce(new Error("s3 down"));
     const { thread, post, addReaction } = fakeThread();
 
@@ -142,7 +92,7 @@ describe("message handler", () => {
     ["an unknown sender", { userId: STRANGER_USER_ID }],
     ["an unaddressed group message", { isMention: false }],
   ])("stores no attachments for %s", async (_name, overrides) => {
-    const { handle, attachments } = setup();
+    const { handle, attachments } = messageHandlerSetup();
 
     await handle(
       fakeThread().thread,
@@ -156,7 +106,7 @@ describe("message handler", () => {
     ["a topic the bot created", { state: { createdByBot: true } }, {}],
     ["a direct message", { isDM: true, chatId: "1001" }, {}],
   ])("accepts messages in %s without a mention", async (_name, threadOptions, messageOptions) => {
-    const { handle, dispatcher } = setup();
+    const { handle, dispatcher } = messageHandlerSetup();
 
     await handle(fakeThread(threadOptions).thread, fakeMessage(messageOptions));
 
@@ -164,7 +114,7 @@ describe("message handler", () => {
   });
 
   it("never marks a mentioned Telegram thread as followed, since its ID can be the whole chat", async () => {
-    const { handle, dispatcher } = setup();
+    const { handle, dispatcher } = messageHandlerSetup();
     const { thread, setState } = fakeThread();
 
     await handle(thread, fakeMessage({ isMention: true }));
@@ -177,7 +127,9 @@ describe("message handler", () => {
   it.each(["-100500", "-100900"])(
     "accepts a mention from chat %s when several chats are allowed",
     async (chatId) => {
-      const { handle, dispatcher } = setup(accessFor({ chatIds: new Set(["-100500", "-100900"]) }));
+      const { handle, dispatcher } = messageHandlerSetup(
+        accessFor({ chatIds: new Set(["-100500", "-100900"]) }),
+      );
 
       await handle(fakeThread({ chatId }).thread, fakeMessage({ isMention: true }));
 
@@ -186,7 +138,7 @@ describe("message handler", () => {
   );
 
   it("ignores group messages that are neither mentions nor in bot-created topics", async () => {
-    const { handle, dispatcher, access } = setup();
+    const { handle, dispatcher, access } = messageHandlerSetup();
     const { thread, post, addReaction } = fakeThread({ state: { createdByBot: false } });
 
     await handle(thread, fakeMessage({ userId: STRANGER_USER_ID }));
@@ -198,7 +150,7 @@ describe("message handler", () => {
   });
 
   it("refuses unknown senders and logs their ID but never the message text", async () => {
-    const { handle, dispatcher, logger } = setup();
+    const { handle, dispatcher, logger } = messageHandlerSetup();
     const { thread, post, addReaction } = fakeThread();
 
     await handle(thread, fakeMessage({ userId: STRANGER_USER_ID, isMention: true }));
@@ -214,7 +166,7 @@ describe("message handler", () => {
   });
 
   it("silently ignores mentions from chats that are not allowed, logging the chat ID", async () => {
-    const { handle, dispatcher, logger } = setup();
+    const { handle, dispatcher, logger } = messageHandlerSetup();
     const { thread, post } = fakeThread({ chatId: "-100777" });
 
     await handle(thread, fakeMessage({ isMention: true }));
@@ -228,7 +180,7 @@ describe("message handler", () => {
   });
 
   it("still dispatches when the reaction fails", async () => {
-    const { handle, dispatcher, logger } = setup();
+    const { handle, dispatcher, logger } = messageHandlerSetup();
     const { thread, addReaction } = fakeThread();
     addReaction.mockRejectedValueOnce(new Error("no rights"));
 
@@ -240,7 +192,7 @@ describe("message handler", () => {
 
   describe("admin claim", () => {
     it("lets a stranger's direct message claim, replies, and does not process it further", async () => {
-      const { handle, claimAdmin, dispatcher, access } = setup();
+      const { handle, claimAdmin, dispatcher, access } = messageHandlerSetup();
       const { thread, post } = fakeThread({ isDM: true, chatId: "9999" });
 
       await handle(thread, fakeMessage({ userId: STRANGER_USER_ID, text: "Claim abc-123 " }));
@@ -256,7 +208,7 @@ describe("message handler", () => {
     });
 
     it("treats the message as ordinary when the claimer ignores it", async () => {
-      const { handle, claimAdmin, dispatcher } = setup();
+      const { handle, claimAdmin, dispatcher } = messageHandlerSetup();
       claimAdmin.mockResolvedValue(undefined);
 
       await handle(fakeThread({ isDM: true }).thread, fakeMessage({ text: "claim abc" }));
@@ -269,7 +221,7 @@ describe("message handler", () => {
       ["with no code", { isDM: true }, "claim"],
       ["with extra words", { isDM: true }, "claim this for me"],
     ])("does not attempt a claim %s", async (_name, threadOptions, text) => {
-      const { handle, claimAdmin } = setup();
+      const { handle, claimAdmin } = messageHandlerSetup();
 
       await handle(fakeThread(threadOptions).thread, fakeMessage({ isMention: true, text }));
 
@@ -284,7 +236,7 @@ describe("message handler", () => {
     ] as const)(
       "asks for a %s request instead of refusing an addressed message",
       async (kind, threadOptions, messageOptions) => {
-        const { handle, dispatcher, requestAccess } = setup();
+        const { handle, dispatcher, requestAccess } = messageHandlerSetup();
         requestAccess.mockResolvedValue(true);
         const { thread, post } = fakeThread(threadOptions);
         const message = fakeMessage({ isMention: true, ...messageOptions });
@@ -298,7 +250,7 @@ describe("message handler", () => {
     );
 
     it("asks for the chat and the user together when both are unknown", async () => {
-      const { handle, dispatcher, requestAccess } = setup();
+      const { handle, dispatcher, requestAccess } = messageHandlerSetup();
       requestAccess.mockResolvedValue(true);
       const { thread, post } = fakeThread({ chatId: "-100777" });
       const message = fakeMessage({ isMention: true, userId: STRANGER_USER_ID });
@@ -311,7 +263,7 @@ describe("message handler", () => {
     });
 
     it("ignores an unknown chat without refusing when no request is created", async () => {
-      const { handle } = setup();
+      const { handle } = messageHandlerSetup();
       const { thread, post } = fakeThread({ chatId: "-100777" });
 
       await handle(thread, fakeMessage({ isMention: true, userId: STRANGER_USER_ID }));
@@ -320,7 +272,7 @@ describe("message handler", () => {
     });
 
     it("never requests access for unaddressed messages", async () => {
-      const { handle, requestAccess } = setup(accessFor(), "all");
+      const { handle, requestAccess } = messageHandlerSetup(accessFor(), "all");
 
       await handle(fakeThread({ chatId: "-100777" }).thread, fakeMessage());
       await handle(fakeThread().thread, fakeMessage({ userId: STRANGER_USER_ID }));
@@ -342,7 +294,7 @@ describe("message handler", () => {
     ] as const)(
       "ignores a blocked %s before any reply or request",
       async (_kind, access, messageOptions) => {
-        const { handle, dispatcher, requestAccess } = setup(access);
+        const { handle, dispatcher, requestAccess } = messageHandlerSetup(access);
         const { thread, post, addReaction } = fakeThread();
 
         await handle(thread, fakeMessage({ isMention: true, ...messageOptions }));
@@ -355,7 +307,7 @@ describe("message handler", () => {
     );
 
     it("keeps today's behavior when no request is created", async () => {
-      const { handle } = setup();
+      const { handle } = messageHandlerSetup();
       const unknownUser = fakeThread();
       const unknownChat = fakeThread({ chatId: "-100777" });
 
@@ -370,7 +322,8 @@ describe("message handler", () => {
   describe.each(["mention", "all"] as const)(
     "bot_messages: mention with respond_to %s",
     (respondTo) => {
-      const setupBots = () => setup(accessFor(), respondTo, noThreadMeta(), "mention");
+      const setupBots = () =>
+        messageHandlerSetup(accessFor(), respondTo, noThreadMeta(), "mention");
 
       it("dispatches a message from another bot that mentions this one", async () => {
         const { handle, dispatcher } = setupBots();
@@ -394,7 +347,7 @@ describe("message handler", () => {
   );
 
   describe("respond_to: all", () => {
-    const setupAll = () => setup(accessFor(), "all");
+    const setupAll = () => messageHandlerSetup(accessFor(), "all");
 
     it.each([
       ["an unaddressed message in the group", {}, {}],

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { actionNames, loadAction, stepsWithEnv } from "./action-fixtures.js";
+import { actionNames, loadAction, stepsWithEnv } from "./helpers/action-fixtures.js";
 
 describe("composite actions with a root input", () => {
   const rooted = actionNames()

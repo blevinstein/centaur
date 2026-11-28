@@ -3,7 +3,11 @@ import type { Message, Thread } from "chat";
 import { vi } from "vitest";
 import type { Platform, PlatformSettings } from "../../src/config/index.js";
 import type { Access } from "../../src/lambda/access.js";
-import type { AttachmentStore } from "../../src/lambda/attachments.js";
+import {
+  type AttachmentStore,
+  createAttachmentStore,
+  type ObjectStore,
+} from "../../src/lambda/attachments.js";
 import {
   repoParameter,
   tokenParameter,
@@ -211,3 +215,14 @@ export const registryEntryFor = (
 });
 
 export const REGISTERED_ENTRY = registryEntryFor("telegram");
+
+export function attachmentStoreSetup() {
+  const objects = new Map<string, { body: Buffer; contentType: string }>();
+  const store: ObjectStore = {
+    put: vi.fn(async (key, body, contentType) => {
+      objects.set(key, { body, contentType });
+    }),
+    list: vi.fn(async (prefix) => [...objects.keys()].filter((key) => key.startsWith(prefix))),
+  };
+  return { objects, store, attachments: createAttachmentStore(store) };
+}
