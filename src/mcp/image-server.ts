@@ -1,12 +1,12 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { extname, join } from "node:path";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
 import { OUTBOUND_FILE_BYTES } from "../poster-contract.js";
-import { resolveInside } from "../workflows/outbound-files.js";
 import { SafeError } from "../workflows/safe-error.js";
+import { readWorkspaceFile } from "../workflows/workspace-file.js";
 import { type ImageRequest, requestImages } from "./image-client.js";
 import { IMAGE_OUTPUT_DIR, IMAGE_SERVER_NAME } from "./server-config.js";
 
@@ -74,15 +74,15 @@ export function createImageServer(deps: ImageServerDeps) {
 
   const toDataUrl = async (name: string) => {
     const type = INPUT_TYPES[extname(name).slice(1).toLowerCase()];
-    const real = type
-      ? await resolveInside(deps.workspace, name).catch(() => undefined)
+    const read = type
+      ? await readWorkspaceFile(deps.workspace, name, OUTBOUND_FILE_BYTES).catch(() => undefined)
       : undefined;
-    if (!type || !real || (await stat(real)).size > OUTBOUND_FILE_BYTES) {
+    if (!type || !read) {
       throw new SafeError(
         `${name} is not a png, jpeg or webp workspace file within ${OUTBOUND_FILE_BYTES} bytes`,
       );
     }
-    return `data:${type};base64,${(await readFile(real)).toString("base64")}`;
+    return `data:${type};base64,${read.bytes.toString("base64")}`;
   };
 
   const save = async ({ bytes, mediaType }: { bytes: Buffer; mediaType: string }) => {

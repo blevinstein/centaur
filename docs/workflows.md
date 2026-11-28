@@ -654,8 +654,10 @@ thread gets one more optional output field, `files`: workspace-relative paths (a
 such as images the agent generated, to attach to the reply. `prepare` records the opt-in in the turn
 state (`outboundFiles`), and `finish` reads `files` only when it is set; on a scheduled, `/new` seed
 or pull request comment turn, or without the opt-in, the field is ignored with a warning. `finish`
-resolves each path with `readOutboundFiles` (`src/workflows/outbound-files.ts`): the real path (after
-symlinks) must be a non-empty regular file inside the workspace with no hidden segment (so not
+resolves each path with `readOutboundFiles` (`src/workflows/outbound-files.ts`), which reads through
+`readWorkspaceFile` (`src/workflows/workspace-file.ts`): the real path (after symlinks) must be a
+non-empty regular file with a single link (not a hard link, FIFO or device) inside the workspace
+with no hidden segment (so not
 `.git`, `.centaur-turn`, `.centaur-trusted` or a dotfile such as `.env`), at most 3 MiB, and the
 files together at most 4 MiB. A file that fails any check is skipped, and the reply says how many
 could not be sent, never which. The remaining files are base64-encoded into the poster's `post`

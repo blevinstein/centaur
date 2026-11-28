@@ -56,7 +56,7 @@ It exists for every turn kind, with or without a thread. It is runner-only: its 
 
 Files are written to `centaur-images/image-<time>-<id>.<ext>` in the workspace; names are always
 generated. `edit_image` reads inputs only through the outbound-file path rules (a regular file
-inside the workspace, no hidden segment, no symlink escape, at most `OUTBOUND_FILE_BYTES`).
+with one link, inside the workspace, no hidden segment, no symlink escape, at most `OUTBOUND_FILE_BYTES`).
 `centaur-images/` is never committed by `finish` (`NEVER_COMMITTED`, `src/workflows/push.ts`); to
 commit an image, copy it to a tracked path.
 

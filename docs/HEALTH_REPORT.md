@@ -244,6 +244,13 @@ Detail for every open finding in this area is in the private addendum.
   `.centaur-turn` or `.centaur-turn/attachments` redirected the attachment, prompt and MCP config
   writes (`test/workflow-turn-dir.test.ts`).
 - **Recommendation:** recreate the directory fresh before writing.
+- **Read-side follow-up (2026-11-28):** audited every workspace read after the agent runs. Outbound
+  files and `edit_image` already refused symlinks, symlinked parents, link cycles, FIFOs and
+  oversized files, but followed a hard link to a file outside the workspace, and `readConfigText`
+  followed a symlinked config file or `.centaur` directory out of the workspace. Both now go through
+  `readWorkspaceFile` (`src/workflows/workspace-file.ts`: single link, regular file, size cap,
+  re-checked after opening). Reads of the committed default-branch checkout in `prepare` (scheduled
+  prompt file, instruction overrides, repository guides) are unchanged.
 
 #### SEC-013: Third-party actions pinned by tag; install scripts enabled
 

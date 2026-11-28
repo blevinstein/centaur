@@ -15,6 +15,7 @@ import {
 import { posterSetup } from "./helpers/poster-fixtures.js";
 import { setup } from "./helpers/turn-fixtures.js";
 import { configText, message, schemaOptions } from "./helpers/workflow-fixtures.js";
+import { UNSAFE_PATHS, workspaceWithUnsafePaths } from "./helpers/workspace-file-fixtures.js";
 
 describe("readOutboundFiles", () => {
   it("reads a workspace file, including one reached through an inside symlink", async () => {
@@ -46,6 +47,15 @@ describe("readOutboundFiles", () => {
   ])("skips %s", async (_name, path) => {
     expect(await readOutboundFiles(await outboundWorkspace(), [path])).toEqual({
       files: [],
+      skipped: 1,
+    });
+  });
+
+  it.each(UNSAFE_PATHS)("skips the unsafe path %s", async (path) => {
+    const { root } = await workspaceWithUnsafePaths();
+
+    expect(await readOutboundFiles(root, [path, "ok.png"])).toEqual({
+      files: [{ filename: "ok.png", data: base64("pixels") }],
       skipped: 1,
     });
   });

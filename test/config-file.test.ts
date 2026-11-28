@@ -1,4 +1,4 @@
-import { symlink } from "node:fs/promises";
+import { symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
@@ -9,6 +9,7 @@ import {
   readConfigText,
   resolveRoot,
 } from "../src/workflows/config-file.js";
+import { createOutside, SENTINEL } from "./helpers/turn-dir-fixtures.js";
 import { createWorkspace } from "./helpers/workflow-fixtures.js";
 
 const [NEW, LEGACY] = CONFIG_FILES;
@@ -116,5 +117,19 @@ describe("assertSingleConfigStyle", () => {
     await expect(assertSingleConfigStyle(base, root)).rejects.toThrow(
       /root \(.*\.centaur\.yml\) and in a sub-folder \(.*apps\/a\/\.centaur\/config\.yml\)/,
     );
+  });
+});
+
+describe("readConfigText outside the workspace", () => {
+  it.each([
+    ["a config that is a symlink out of the workspace", ".centaur.yml", "sentinel.txt"],
+    ["a config directory that is a symlink out of the workspace", ".centaur", ""],
+  ])("refuses %s", async (_name, link, target) => {
+    const { root } = await createWorkspace({});
+    const outside = await createOutside();
+    await writeFile(join(outside, "config.yml"), SENTINEL);
+    await symlink(join(outside, target), join(root, link));
+
+    await expect(readConfigText(root)).rejects.toThrow();
   });
 });

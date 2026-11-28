@@ -1,4 +1,4 @@
-import { access, readdir, readFile, realpath } from "node:fs/promises";
+import { access, readdir, realpath } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, posix, relative } from "node:path";
 import {
   type CentaurConfig,
@@ -9,6 +9,10 @@ import {
 import { type Exec, execCommand } from "./aws.js";
 import { gitIn } from "./push.js";
 import { SafeError } from "./safe-error.js";
+import { readWorkspaceFile } from "./workspace-file.js";
+
+/** Cap on a config file read from the workspace. */
+const CONFIG_MAX_BYTES = 1024 * 1024;
 
 export const CONFIG_FILES = [".centaur/config.yml", ".centaur.yml"] as const;
 
@@ -97,7 +101,11 @@ export function configRepoRoot(path: string): string {
 }
 
 export async function readConfigText(base: string, root = ".") {
-  return readFile(await findConfigFile(base, root), "utf8");
+  const path = await findConfigFile(base, root);
+  const { bytes } = await readWorkspaceFile(base, relative(base, path), CONFIG_MAX_BYTES, {
+    hidden: true,
+  });
+  return bytes.toString("utf8");
 }
 
 export function parseConfigOrThrow(text: string): CentaurConfig {

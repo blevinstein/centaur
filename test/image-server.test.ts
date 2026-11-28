@@ -14,6 +14,7 @@ import {
   jsonResponse,
   PNG,
 } from "./helpers/image-fixtures.js";
+import { UNSAFE_PATHS, workspaceWithUnsafePaths } from "./helpers/workspace-file-fixtures.js";
 
 const open: { close: () => Promise<void> }[] = [];
 afterEach(() => Promise.all(open.splice(0).map((s) => s.close())));
@@ -169,6 +170,16 @@ describe("edit_image", () => {
     ["missing.png"],
   ])("refuses the input %s without calling the API", async (input) => {
     const { call, requests } = await setup([], { "art/notes.txt": "x", ".hidden/in.png": "x" });
+
+    const result = await call("edit_image", { prompt: "x", inputs: [input] });
+
+    expect(result).toMatchObject({ isError: true });
+    expect(requests).toEqual([]);
+  });
+
+  it.each(UNSAFE_PATHS)("refuses the unsafe input %s without calling the API", async (input) => {
+    const { root } = await workspaceWithUnsafePaths();
+    const { call, requests } = await setup([], {}, { workspace: root });
 
     const result = await call("edit_image", { prompt: "x", inputs: [input] });
 
