@@ -379,7 +379,7 @@ Deletes `/centaur/github/token`. Refuses if no token is stored.
 
 Validates a config file (default: `.centaur.yml` or `.centaur/config.yml` in the current directory, or in `--root`, the Centaur root relative to the current directory) with the same parser
 the receiver and workflows use, and prints `<path> is valid.` or every issue with its dotted path.
-With `mcp_servers` it also checks them against the local `.centaur/mcp-policy.cedar` (including its
+With any MCP tool (`mcp_servers`, `chat_tools.scope: chat`, or `image_generation.enabled`, the turns that install the tool gate) it also checks the local `.centaur/mcp-policy.cedar` (a missing file is an error only with `mcp_servers`) and the servers against it (including its
 `CallTool` policies: schema errors and warnings, and server and tool names that match no configured
 server or `allowed_tools` entry fail; a tool covered only by a wildcard is a warning), and
 `--global-policy` adds the deployer's `infra/mcp-policy.cedar` ([mcp.md](mcp.md#operator-policy)).

@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { CONFIG_FILES } from "../src/workflows/config-file.js";
 import { createCliHarness } from "./helpers/cli.js";
 import { invalidConfigs, minimalConfig, withMcp } from "./helpers/config-fixtures.js";
+import { IMAGE_CONFIG } from "./helpers/image-fixtures.js";
 import {
   FORBID_UNLESS_GITHUB,
   PERMIT_ANY_REMOTE,
@@ -13,8 +14,17 @@ import { createWorkspace } from "./helpers/workflow-fixtures.js";
 
 const servers = withMcp("  linear:\n    url: https://mcp.linear.app/mcp", "mcp__linear__*");
 
+const CHAT_TOOLS_CONFIG = `${minimalConfig}\nchat_tools: {scope: chat}`;
+
 describe("config check", () => {
   afterEach(() => vi.restoreAllMocks());
+
+  const checkConfig = async (config: string, files: Record<string, string>, ...flags: string[]) => {
+    const { root } = await createWorkspace({ ".centaur.yml": config, ...files });
+    const cli = createCliHarness();
+    await cli.run("config", "check", join(root, ".centaur.yml"), ...flags);
+    return cli.output.join("\n");
+  };
 
   it("reports a valid file and touches no parameters", async () => {
     const { root } = await createWorkspace({ ".centaur.yml": minimalConfig });
@@ -107,12 +117,8 @@ describe("config check", () => {
   });
 
   describe("with mcp_servers", () => {
-    const check = async (files: Record<string, string>, ...flags: string[]) => {
-      const { root } = await createWorkspace({ ".centaur.yml": servers, ...files });
-      const cli = createCliHarness();
-      await cli.run("config", "check", join(root, ".centaur.yml"), ...flags);
-      return cli.output.join("\n");
-    };
+    const check = (files: Record<string, string>, ...flags: string[]) =>
+      checkConfig(servers, files, ...flags);
 
     it("accepts servers the sibling policy permits", async () => {
       await expect(
@@ -163,5 +169,29 @@ describe("config check", () => {
     it("fails when there is no policy file", async () => {
       await expect(check({})).rejects.toThrow(/cannot be read/);
     });
+  });
+
+  describe("with built-in MCP tools only", () => {
+    it.each([
+      ["chat tools", CHAT_TOOLS_CONFIG],
+      ["image generation", `${minimalConfig}\n${IMAGE_CONFIG}`],
+    ])("fails on an invalid policy with %s", async (_name, config) => {
+      await expect(checkConfig(config, { ".centaur/mcp-policy.cedar": "permit(" })).rejects.toThrow(
+        /mcp-policy\.cedar: /,
+      );
+    });
+
+    it("accepts a valid policy and a missing policy file", async () => {
+      await expect(
+        checkConfig(CHAT_TOOLS_CONFIG, { ".centaur/mcp-policy.cedar": PERMIT_ANY_REMOTE }),
+      ).resolves.toMatch(/is valid/);
+      await expect(checkConfig(CHAT_TOOLS_CONFIG, {})).resolves.toMatch(/is valid/);
+    });
+  });
+
+  it("does not read the policy of a config without MCP tools", async () => {
+    await expect(
+      checkConfig(minimalConfig, { ".centaur/mcp-policy.cedar": "permit(" }),
+    ).resolves.toMatch(/is valid/);
   });
 });

@@ -5,7 +5,11 @@ import { formatIssues, parseCentaurConfig } from "../../config/index.js";
 import { evaluateMcpPolicy, formatApprovals, type PolicyLayers } from "../../config/mcp-policy.js";
 import { policyProblems } from "../../config/mcp-policy-lint.js";
 import { configRepoRoot, findConfigFile } from "../../workflows/config-file.js";
-import { MCP_POLICY_FILE, policyLintContext } from "../../workflows/mcp-policy-check.js";
+import {
+  hasMcpTools,
+  MCP_POLICY_FILE,
+  policyLintContext,
+} from "../../workflows/mcp-policy-check.js";
 import type { CliContext } from "../context.js";
 import { CliError } from "../registry.js";
 
@@ -23,13 +27,18 @@ export async function readConfig(explicitPath: string | undefined, root: string 
   return { path, text };
 }
 
-/** The local repo layer next to the config, and the global layer when a file is given. */
+/**
+ * The local repo layer next to the config, and the global layer when a file is given. A missing
+ * repo file is an error unless `repoOptional` (a config whose only MCP tools are built in).
+ */
 export async function readPolicyLayers(
   configPath: string,
   globalPolicy: string | undefined,
-): Promise<Required<PolicyLayers>> {
+  repoOptional = false,
+): Promise<PolicyLayers> {
   const policyPath = join(configRepoRoot(configPath), MCP_POLICY_FILE);
   const repo = await readFile(policyPath, "utf8").catch(() => {
+    if (repoOptional) return undefined;
     throw new CliError(`${configPath} has mcp_servers but ${policyPath} cannot be read`);
   });
   const global =
@@ -54,7 +63,7 @@ export function registerConfigCommands(program: Command, context: CliContext): v
     .option(...GLOBAL_POLICY_OPTION)
     .option("--root <dir>", "the Centaur root, relative to the current directory (default: .)")
     .description(
-      "Validate a config file offline (default: .centaur/config.yml or .centaur.yml in the current directory or --root); with mcp_servers, also check them against .centaur/mcp-policy.cedar next to the config (the local copy, unlike registration and turns, which read the default branch)",
+      "Validate a config file offline (default: .centaur/config.yml or .centaur.yml in the current directory or --root); with MCP tools (mcp_servers, chat_tools.scope chat, image_generation.enabled), also check them and the policy against .centaur/mcp-policy.cedar next to the config (the local copy, unlike registration and turns, which read the default branch)",
     )
     .action(
       async (
@@ -66,8 +75,12 @@ export function registerConfigCommands(program: Command, context: CliContext): v
         if (!result.ok) throw new CliError(`${path} is invalid:\n${formatIssues(result.issues)}`);
         let notice: string | undefined;
         let warnings: string[] = [];
-        if (Object.keys(result.config.mcp_servers).length > 0) {
-          const layers = await readPolicyLayers(path, options.globalPolicy);
+        if (hasMcpTools(result.config)) {
+          const layers = await readPolicyLayers(
+            path,
+            options.globalPolicy,
+            Object.keys(result.config.mcp_servers).length === 0,
+          );
           const { issues, approvals } = evaluateMcpPolicy(
             result.config.bot,
             result.config.mcp_servers,
