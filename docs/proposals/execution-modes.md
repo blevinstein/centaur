@@ -264,8 +264,7 @@ output is what the tests above cover.
 5. **Optional.** Per-prompt override. Poster-side approval of direct mode per bot is not planned.
 
 Rollout follows [skills-rules.md](../skills-rules.md#rollout-order): the config key must not reach a
-consumer's default branch before the action that understands it, or `register` fails the parse
-(strict block).
+consumer's default branch before the action that understands it, or the runner's strict parse fails.
 
 ## Decisions
 

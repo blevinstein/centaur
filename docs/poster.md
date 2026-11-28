@@ -234,7 +234,7 @@ configured below. The Lambda verifies the signature against GitHub's JWKS, the i
 audience and expiry, and requires `repository_owner` (and the owner half of `repository`) to equal
 the configured owner. The repo name comes only from the verified `repository` claim.
 
-Then it parses `config` with `parseCentaurConfig` and, in order:
+Then it parses `config` with `parseRegisterConfig`, which reads only `bot` and `platforms` and ignores every other key (the runner validates the full config), and, in order:
 
 1. requires, for each platform in the config's `platforms`, that connection's `token` and
    webhook/signing secret in SSM, and fails naming the bot and platform otherwise, before any write.

@@ -387,7 +387,7 @@ gets the exception above, and `docs/mcp.md` and `AGENTS.md` mention the shared s
 1. **Repo side** (built). `apps/centaur-dev/.centaur/config.yml`, `persona.md`, `prompts/next-task.md`,
    `apps/centaur-dev/AGENTS.md`; `centaur-dev-message.yml`; the `timeout_minutes` input; the register
    matrix; `test/self-consumer.test.ts` validates the config. The config must not reach `main` before
-   the deployed Lambda parses it (`repository_instructions.include_repo_root` is already deployed).
+   the action that understands its keys.
 2. **Maintainer setup.** The same steps as for `centaur-test-2`
    ([two-bot-test.md](two-bot-test.md#step-2-the-second-bot)): create the Slack app (`centaur-dev` has no Telegram bot),
    `centaur bot add`, merge slice 1 so `register` binds the bot, nudge the receiver, and approve only

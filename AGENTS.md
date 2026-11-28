@@ -139,9 +139,12 @@
   (calls reject before `connect()`) use `test/helpers/strict-state.ts`.
 - `yarn verify` runs lint, typecheck, build, `bundle:lambda` and test; run it on the rebased tree
   before a merge.
-- `register` parses a consumer's config in the Lambda, and consumer workflows run these actions at
-  `@main`. A config that uses a new or renamed key must not reach the default branch before the
-  Lambda with that schema is deployed: deploy, then push, then check the `register` run.
+- `register` parses only `bot` and `platforms` of a consumer's config in the Lambda
+  (`registerConfigSchema`, `src/config/schema.ts`) and ignores every other key; the runner validates
+  the full config. A new top-level or prompt key therefore needs no deploy first. A new or renamed
+  key inside a `platforms.<platform>` entry (`respond_to`, `bot_messages`) does: keep the Lambda's
+  per-platform shape in step and deploy before pushing the key. Consumer workflows run these actions
+  at `@main`, so check the `register` run after a push.
 - To verify a live run, use `centaur chat tail <bot>` (`docs/cli.md`): it reads the state table
   (Telegram has no history API, so only the receiver's stored messages exist) or Slack's
   `conversations.history` through the poster's reader and sender filter, and prints no IDs.
@@ -237,8 +240,6 @@
   `SKILL.md` must describe what the code does; check it against the code (and keep `test/skills-files.test.ts`
   passing: frontmatter is `name` and `description` only). A change to reactions, MCP approval, thread
   commands, pull requests or the chat tools needs the matching skill updated.
-- The `skills` config key must not reach a consumer's default branch before the Lambda that knows it
-  is deployed (`register` parses the config there).
 - claude-code-action strips `ACTIONS_ID_TOKEN_REQUEST_*` from the agent's environment, so the chat server reads them from the credentials file `prepare` writes to the turn state directory (`readOidcCredentials`, `src/workflows/turn-state.ts`).
 
 <!-- BEGIN BEADS INTEGRATION v:1 profile:minimal hash:46cd31e7 -->

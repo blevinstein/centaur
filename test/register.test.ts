@@ -60,18 +60,33 @@ describe("register", () => {
     expect(telegram.setWebhook).not.toHaveBeenCalled();
   });
 
-  it.each(["allow: [maintainer]", "chats: [household]"])(
-    "rejects a config with the removed key %s",
-    async (line) => {
-      const { poster, registryState } = await posterSetup({ parameters: ORPHAN_PARAMETERS });
-      const [key, value] = line.split(": ") as [string, string];
+  it("accepts config keys the Lambda does not know and leaves them out of the registry entry", async () => {
+    const { poster, registryState } = await posterSetup({ parameters: ORPHAN_PARAMETERS });
 
-      await expect(register(poster, registerConfigText({ [key]: value }))).rejects.toThrow(
-        new RegExp(`${key}: .*admin approval.*centaur access`),
-      );
-      expect(await readRegistryEntry(registryState, "sprout")).toBeNull();
-    },
-  );
+    await expect(
+      register(
+        poster,
+        registerConfigText({
+          future_key: "{nested: [1, 2]}",
+          platforms: "{telegram: {future_setting: true}}",
+        }),
+      ),
+    ).resolves.toEqual({ bot: "sprout", repo: "octo/sprout" });
+    expect(await readRegistryEntry(registryState, "sprout")).toEqual({
+      platforms: { telegram: { respond_to: "mention", bot_messages: "ignore" } },
+    });
+  });
+
+  it.each([
+    ["a missing bot", { bot: undefined }, /bot/],
+    ["no platforms", { platforms: "{}" }, /at least one platform/],
+    ["an invalid respond_to", { platforms: "{telegram: {respond_to: nobody}}" }, /respond_to/],
+  ])("rejects a config with %s", async (_name, overrides, message) => {
+    const { poster, registryState } = await posterSetup({ parameters: ORPHAN_PARAMETERS });
+
+    await expect(register(poster, registerConfigText(overrides))).rejects.toThrow(message);
+    expect(await readRegistryEntry(registryState, "sprout")).toBeNull();
+  });
 
   it("stores each declared platform's settings from the config in the registry entry", async () => {
     const { poster, registryState } = await posterSetup({
@@ -182,11 +197,11 @@ describe("register", () => {
       expect(telegram.setWebhook).not.toHaveBeenCalled();
     });
 
-    it("an invalid config, reporting every issue", async () => {
+    it("an invalid register config, reporting every issue", async () => {
       const { poster, params } = await posterSetup({ parameters: ORPHAN_PARAMETERS });
 
       await expect(register(poster, "bot: sprout\nplatforms: {irc: {}}")).rejects.toThrow(
-        /platforms.*\nprovider:.*\nmodel:.*\nallowed_tools:/,
+        /platforms.*\nplatforms:.*at least one platform/,
       );
       expect(params.values["/centaur/bots/sprout/repo"]).toBeUndefined();
     });

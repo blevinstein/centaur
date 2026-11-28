@@ -152,7 +152,7 @@ not done.
 5. Update `docs/workflows.md` (the prompt description), `docs/config.md`, `docs/onboarding.md`
    (consumers: where to put repository rules), and this document's status.
 6. Roll out in the order in [skills-rules.md](../skills-rules.md#rollout-order): a new config key
-   must not reach a consumer's default branch before the Lambda is deployed.
+   must not reach a consumer's default branch before the action that understands it.
 
 ## Open questions
 

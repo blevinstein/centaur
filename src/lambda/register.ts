@@ -2,7 +2,7 @@ import type { StateAdapter } from "chat";
 import {
   declaredPlatforms,
   formatIssues,
-  parseCentaurConfig,
+  parseRegisterConfig,
   platformSettings,
 } from "../config/index.js";
 import type { OidcVerifier } from "./oidc.js";
@@ -35,7 +35,7 @@ export function createRegister({
 }: RegisterDeps) {
   return async ({ token, config: configText }: RegisterRequest) => {
     const { repository } = await oidc.verify(token);
-    const parsed = parseCentaurConfig(configText);
+    const parsed = parseRegisterConfig(configText);
     if (!parsed.ok) throw new Error(`invalid Centaur config:\n${formatIssues(parsed.issues)}`);
     const { bot } = parsed.config;
     const declared = declaredPlatforms(parsed.config);

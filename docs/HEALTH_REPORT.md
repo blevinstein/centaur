@@ -39,7 +39,7 @@ from that.
 | --- | --- | --- | --- |
 | Security | needs attention | 1 high, 5 medium, 7 low, 1 info | 2026-11-26 |
 | Reliability | minor issues | 1 medium, 11 low, 1 info | 2026-11-26 |
-| Architecture | minor issues | 5 medium, 1 low | 2026-11-26 |
+| Architecture | minor issues | 4 medium, 1 low | 2026-11-26 |
 | Code quality | minor issues | 9 low, 1 info | 2026-11-26 |
 | Testing | minor issues | 6 low, 1 info | 2026-11-26 |
 | Build & CI | minor issues | 1 medium, 7 low, 1 info | 2026-11-26 |
@@ -61,7 +61,6 @@ findings are grouped at the end. Fixed and wontfix findings are listed in each a
 | SEC-007 | medium | Inspection role is broader than read-only inspection needs | S | open (documented) | decide |
 | SEC-006 | medium | Post-agent git steps trust agent-writable state | S | open | fix |
 | SEC-019 | medium | Tool-gate policy, hook settings and entry script are agent-writable (suspicion) | S | open | investigate |
-| ARCH-007 | medium | Lambda `register` parses the full config schema | S | open | fix |
 | DOCS-004 | medium | `TODO.md` and Beads both claim to be the tracker | M | open | decide |
 | ARCH-002 | medium | Poster results are untyped on the runner | M | open | fix |
 | ARCH-003 | medium | Structured-output contract is defined in three places | M | open | fix |
@@ -656,9 +655,9 @@ Most `AGENTS.md` "update N places" rules can be traced to ARCH-002, 003, 004 and
 #### ARCH-007: Lambda `register` parses the full config schema
 
 - **Severity / confidence / effort:** medium / confirmed / S
-- **Status:** open (first seen 2026-11-26)
-- **Evidence:** `src/lambda/register.ts:39` parses the full schema but uses only `bot` and
-  `platforms`.
+- **Status:** fixed (first seen 2026-11-26; fixed on branch `qb/arch-007`)
+- **Evidence:** `register` parsed the full schema but uses only `bot` and `platforms`. It now
+  parses `registerConfigSchema` (`src/config/schema.ts`), which ignores other keys.
 - **Impact:** forces the "deploy before pushing a new config key" rules in `AGENTS.md`.
 - **Recommendation:** parse a narrow passthrough schema in the Lambda, and leave full validation to
   the runner.
