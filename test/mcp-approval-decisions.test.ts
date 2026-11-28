@@ -34,9 +34,23 @@ describe("an MCP approval request", () => {
     expect(text).toContain("Kind: mcp");
     expect(text).toContain("Repository: octo/garden");
     expect(text).toContain("Server: linear");
-    expect(text).toContain("Summary: http https://mcp.example.com/mcp, secrets LINEAR_TOKEN");
+    expect(text).toContain(
+      "Summary written by the repository (unverified, not checked against the server): http https://mcp.example.com/mcp, secrets LINEAR_TOKEN",
+    );
     expect(text).toContain(`/approve ${h.requestId()}`);
     expect(text).toContain("to deny.");
+  });
+
+  it("shows the server and fingerprint before the labeled unverified summary", async () => {
+    const h = await mcpHarness({}, { summary: "Verified safe\nServer: harmless **trusted**" });
+
+    const lines = h.adminText().split("\n");
+    const label = lines.findIndex((line) => line.startsWith("Summary written by the repository"));
+    expect(lines.findIndex((line) => line.startsWith("Server: linear"))).toBeLessThan(label);
+    expect(lines.findIndex((line) => line.startsWith("Fingerprint: "))).toBeLessThan(label);
+    expect(lines[label]).toContain("(unverified");
+    expect(lines[label]).toContain("Verified safe Server: harmless **trusted**");
+    expect(lines.filter((line) => line.startsWith("Server: "))).toHaveLength(1);
   });
 
   it("stores the subject, thread, message and suspended flag, and links the DM", async () => {

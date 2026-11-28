@@ -35,7 +35,7 @@ from that.
 
 | Area | Status | Open findings | Last inspected |
 | --- | --- | --- | --- |
-| Security | needs attention | 1 high, 3 medium, 6 low, 1 info | 2026-11-26 |
+| Security | needs attention | 1 high, 3 medium, 5 low, 1 info | 2026-11-26 |
 | Reliability | minor issues | 1 medium, 6 low, 1 info | 2026-11-26 |
 | Architecture | minor issues | 3 medium, 1 low | 2026-11-26 |
 | Code quality | minor issues | 1 low, 1 info | 2026-11-26 |
@@ -60,7 +60,7 @@ findings are grouped at the end. Fixed and wontfix findings are listed in each a
 | DOCS-004 | medium | `TODO.md` and Beads both claim to be the tracker | M | open | decide |
 | ARCH-004 | medium | Two `ParameterStore` implementations | M | open | decide |
 | ARCH-005 | medium | Three hand-rolled GitHub REST clients | M | open | decide |
-| SEC-008, 009, 011, 012, 015, 020 | low | OIDC trust breadth, first-come `register`, unverified approval summary, symlink writes, install scripts and MCP token scope, name-prefix IAM scoping | S-M | open | fix or decide |
+| SEC-008, 009, 012, 015, 020 | low | OIDC trust breadth, first-come `register`, symlink writes, install scripts and MCP token scope, name-prefix IAM scoping | S-M | open | fix or decide |
 | REL-013, REL-015..019 | low | Small races, unbounded reads and loops, no alarms | S-M | open | fix |
 | ARCH-008, CODE-009 | low | Bundle check by hand, duplicated shapes and literals, type holes | S | open | fix |
 | TEST-008 | low | Scripted chats hide real behavior; no real Slack fixture | S-M | open | fix |
@@ -227,8 +227,11 @@ Detail for every open finding in this area is in the private addendum.
 #### SEC-011: MCP approval summary is unverified text
 
 - **Severity / confidence / effort:** low / confirmed / M
-- **Status:** open (first seen 2026-11-26)
-- **Evidence:** `src/lambda/mcp-approvals.ts:33-37`
+- **Status:** fixed (first seen 2026-11-26; fixed 2026-11-28)
+- **Evidence:** `src/lambda/mcp-approvals.ts:33-37` accepts a repository-written `summary`. The
+  admin DM (`createMcpApprovalRequester`, `src/lambda/access-requests.ts`) now lists the server and
+  fingerprint first, then the summary on one line labeled as written by the repository and
+  unverified.
 - **Recommendation:** label the summary in the DM as unverified, or derive it on the poster.
 
 #### SEC-012: Turn directory writes don't check for symlinks

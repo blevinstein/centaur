@@ -251,7 +251,8 @@ export function createMcpApprovalRequester(deps: AccessRequesterDeps): McpApprov
           "Kind: mcp",
           `Repository: ${bot.repo}`,
           `Server: ${oneLine(name)}`,
-          `Summary: ${oneLineSummary}`,
+          `Fingerprint: ${oneLine(fingerprint)}`,
+          `Summary written by the repository (unverified, not checked against the server): ${oneLineSummary}`,
         ],
       }),
     });
