@@ -224,7 +224,7 @@ program.command("prepare").action(async () => {
     base_url: outputs.base_url,
     fast_model: outputs.fast_model,
     api_key_secret: outputs.api_key_secret,
-    image_api_key_secret: outputs.image_api_key_secret,
+    image_generation: String(outputs.image_generation),
     thread_pull_request: outputs.thread_pull_request,
     config_root: outputs.config_root,
   });

@@ -11,7 +11,6 @@ export const DEFAULT_IMAGE_GENERATION = {
   enabled: false,
   max_calls: 5,
   max_images: 8,
-  api_key_secret: "OPENROUTER_API_KEY",
 };
 
 const BASE_FIELDS: Record<string, string | undefined> = {
@@ -275,7 +274,6 @@ export const invalidConfigs: [name: string, text: string, path: string, message:
     ],
     ["zero max_calls", "max_calls: 0", "image_generation.max_calls"],
     ["excessive max_images", "max_images: 33", "image_generation.max_images"],
-    ["a lowercase secret name", "api_key_secret: key", "image_generation.api_key_secret"],
     ["an unknown key", "other: 1", "image_generation"],
   ].map(
     ([name, field, path]) =>
@@ -286,6 +284,12 @@ export const invalidConfigs: [name: string, text: string, path: string, message:
         RegExp,
       ],
   ),
+  [
+    "image_generation naming another key secret",
+    withExtra("image_generation: {api_key_secret: ANTHROPIC_API_KEY}"),
+    "image_generation",
+    /api_key_secret/,
+  ],
   ["skills with an unknown key", withExtra("skills: {other: true}"), "skills", /unrecognized key/i],
   [
     "skills with a non-boolean switch",

@@ -32,6 +32,6 @@ describe("the turn action", () => {
     const gate = Object.values(agentStep?.env ?? {}).find((value) =>
       value.includes("inputs.openrouter_api_key"),
     );
-    expect(gate).toContain("steps.prepare.outputs.image_api_key_secret");
+    expect(gate).toContain("steps.prepare.outputs.image_generation");
   });
 });

@@ -20,7 +20,7 @@ inputs:
     description: Used when the bot's provider is anthropic and api_key is empty.
     default: ""
   openrouter_api_key:
-    description: Used when the bot's provider is openrouter and api_key is empty. Also the key for image_generation (when its api_key_secret is OPENROUTER_API_KEY); prepare checks it, and the agent step receives it only when image generation is enabled.
+    description: Used when the bot's provider is openrouter and api_key is empty. Also the key for image_generation; prepare checks it, and the agent step receives it only when image generation is enabled.
     default: ""
 outputs:
   skip:
@@ -68,7 +68,7 @@ runs:
       if: steps.prepare.outputs.skip != 'true'
       uses: anthropics/claude-code-action@v1
       env:
-        OPENROUTER_API_KEY: ${{ steps.prepare.outputs.image_api_key_secret == 'OPENROUTER_API_KEY' && inputs.openrouter_api_key || '' }}
+        OPENROUTER_API_KEY: ${{ steps.prepare.outputs.image_generation == 'true' && inputs.openrouter_api_key || '' }}
       with:
         anthropic_api_key: ${{ inputs.api_key || (steps.prepare.outputs.api_key_secret == 'OPENROUTER_API_KEY' && inputs.openrouter_api_key || inputs.anthropic_api_key) }}
         github_token: ${{ github.token }}

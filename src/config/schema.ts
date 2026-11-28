@@ -255,7 +255,6 @@ export const centaurConfigSchema = z
         allowed_models: z.array(modelId).min(1).optional(),
         max_calls: z.number().int().min(1).max(IMAGE_MAX_CALLS_LIMIT).default(5),
         max_images: z.number().int().min(1).max(IMAGE_MAX_IMAGES_LIMIT).default(8),
-        api_key_secret: secretName.default("OPENROUTER_API_KEY"),
       })
       .prefault({}),
     repository_instructions: z

@@ -9,7 +9,7 @@ import {
   threadPlatform,
 } from "../config/index.js";
 import { dispatchPayload } from "../dispatch-payload.js";
-import { CHAT_SERVER_NAME, IMAGE_SERVER_NAME } from "../mcp/server-config.js";
+import { CHAT_SERVER_NAME, IMAGE_API_KEY_SECRET, IMAGE_SERVER_NAME } from "../mcp/server-config.js";
 import type { ChatMessage } from "../poster-contract.js";
 import { threadKey } from "../thread-key.js";
 import {
@@ -142,8 +142,8 @@ export interface PrepareOutputs {
   base_url: string;
   fast_model: string;
   api_key_secret: string;
-  /** Env variable holding the image generation key; empty when image generation is off. */
-  image_api_key_secret: string;
+  /** Whether the turn starts the image server, which is the only step that needs the image key. */
+  image_generation: boolean;
   /** The thread's open pull request whose branch is the workspace; empty when the workspace is the default branch. */
   thread_pull_request: string;
   /** Where later steps read the config from when `prepare` replaced the workspace's checkout; else empty. */
@@ -228,7 +228,7 @@ const skipped: PrepareOutputs = {
   base_url: "",
   fast_model: "",
   api_key_secret: "",
-  image_api_key_secret: "",
+  image_generation: false,
   thread_pull_request: "",
   config_root: "",
 };
@@ -641,9 +641,9 @@ export async function prepare(deps: PrepareDeps): Promise<PrepareOutputs> {
       `mcp_servers reference secrets that are not set in the turn step's env: ${mcp.missingSecrets.join(", ")}`,
     );
   }
-  if (images.enabled && !deps.env[images.api_key_secret]) {
+  if (images.enabled && !deps.env[IMAGE_API_KEY_SECRET]) {
     throw new Error(
-      `image_generation.api_key_secret names ${images.api_key_secret}, which is not set in the turn step's env`,
+      `image_generation is enabled but ${IMAGE_API_KEY_SECRET} is not set in the turn step's env`,
     );
   }
   if (chatToolsEnabled(config) && CHAT_SERVER_NAME in config.mcp_servers) {
@@ -798,7 +798,7 @@ export async function prepare(deps: PrepareDeps): Promise<PrepareOutputs> {
     base_url: PROVIDER_SETTINGS[config.provider].base_url ?? "",
     fast_model: config.fast_model ?? "",
     api_key_secret: PROVIDER_SETTINGS[config.provider].api_key_secret,
-    image_api_key_secret: images.enabled ? images.api_key_secret : "",
+    image_generation: images.enabled,
     claude_args: buildClaudeArgs({
       config: {
         ...config,

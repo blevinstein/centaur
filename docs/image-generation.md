@@ -15,7 +15,6 @@ image_generation:
   allowed_models: [openai/gpt-image-2, bytedance-seed/seedream-4.5]   # default: just `model`
   max_calls: 5                     # API calls per turn (1 to 20)
   max_images: 8                    # images per turn (1 to 32)
-  api_key_secret: OPENROUTER_API_KEY   # name of the env variable holding the key
 ```
 
 | Key | Default | Meaning |
@@ -25,20 +24,17 @@ image_generation:
 | `allowed_models` | `[model]` | A call naming another model is refused before any request. Must include `model`. |
 | `max_calls` | `5` | Calls that reach the API in one turn; the counter lives in the server process. |
 | `max_images` | `8` | Images saved in one turn; `n` is reduced to what is left. |
-| `api_key_secret` | `OPENROUTER_API_KEY` | Environment variable read at `prepare`. |
 
 The key reaches the server through the `turn` action's `openrouter_api_key` input, which every
 consumer workflow already passes (`openrouter_api_key: ${{ secrets.OPENROUTER_API_KEY }}`), so no
 workflow change is needed. Two steps receive it as `OPENROUTER_API_KEY`: `prepare`, which fails
 before any poster call when it is unset, and the agent step, only when `prepare` reports image
-generation enabled (`image_api_key_secret` output). `mcp.json` holds only a `${NAME}` reference,
+generation enabled (`image_generation` output). `mcp.json` holds only a `${NAME}` reference,
 which Claude Code expands from its own environment when it starts the server. The other steps
 (`audit-tool-calls`, `pr-details`, the push steps, `finish`, `notify-failure`) never get it.
 
-The action wires only the variable `OPENROUTER_API_KEY`. A different `api_key_secret` must be set
-by the caller in the `env:` of the `turn` step, like [MCP secrets](mcp.md#secrets), and then
-reaches every step. The agent step's value is empty when image generation is off, so a caller that
-sets `OPENROUTER_API_KEY` in `env:` itself should not combine that with a turn that has it off.
+The key is always `OPENROUTER_API_KEY`; a config cannot name another variable, so it cannot route a
+different secret to openrouter.ai.
 
 The key is in the agent's process environment, so an allowed `Bash` tool can read it. Keep `Bash`
 out of `allowed_tools` for a bot with image generation, and cap spend on the OpenRouter key itself;

@@ -20,7 +20,7 @@ describe("prepare with image generation", () => {
 
     expect(out.claude_args).not.toContain(TOOLS_RULE);
     expect(out.claude_args).not.toContain("--mcp-config");
-    expect(out.image_api_key_secret).toBe("");
+    expect(out.image_generation).toBe(false);
   });
 
   it("starts the built-in server with a key reference, never the key", async () => {
@@ -44,18 +44,15 @@ describe("prepare with image generation", () => {
     });
     expect(written).not.toContain(KEY.OPENROUTER_API_KEY);
     expect(out.claude_args).toContain(TOOLS_RULE);
-    expect(out.image_api_key_secret).toBe("OPENROUTER_API_KEY");
+    expect(out.image_generation).toBe(true);
   });
 
-  it("reads the key from the configured secret name", async () => {
-    const config = configText(`${IMAGE_CONFIG.slice(0, -1)}, api_key_secret: IMAGES_KEY}`);
-    const { deps, root } = await setup([message("1", "hi")], config);
+  it("rejects a config that names another secret as the image key", async () => {
+    const config = configText(`${IMAGE_CONFIG.slice(0, -1)}, api_key_secret: ANTHROPIC_API_KEY}`);
+    const { deps } = await setup([message("1", "hi")], config);
 
-    await prepare(deps({ env: { IMAGES_KEY: "k" } }));
-
-    const written = JSON.parse(await readFile(join(root, MCP_CONFIG_FILE), "utf8"));
-    expect(written.mcpServers["centaur-images"].env[IMAGE_SERVER_ENV.apiKey]).toBe(
-      envRef("IMAGES_KEY"),
+    await expect(prepare(deps({ env: { ...KEY, ANTHROPIC_API_KEY: "k" } }))).rejects.toThrow(
+      /api_key_secret/,
     );
   });
 
