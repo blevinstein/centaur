@@ -1,11 +1,7 @@
 import { z } from "zod";
+import { isThreadBranch } from "./branch-name.js";
 import { WORKFLOW_BOT_LOGIN } from "./pr-target.js";
-import {
-  createGitHubRequester,
-  GitHubRequestError,
-  type GitHubRequester,
-  isThreadBranch,
-} from "./resolve.js";
+import { createGitHubRequester, GitHubRequestError, type GitHubRequester } from "./resolve.js";
 
 const closedPullRequestEvent = z.object({
   action: z.string(),

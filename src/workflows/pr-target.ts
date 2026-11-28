@@ -1,9 +1,10 @@
 import { z } from "zod";
 import type { CentaurConfig } from "../config/index.js";
 import type { PosterClient } from "./aws.js";
+import { isThreadBranch } from "./branch-name.js";
 import { extractResult } from "./finish.js";
 import { paginate } from "./pull-request-comments.js";
-import { createGitHubRequester, isThreadBranch, type PullRequestInfo } from "./resolve.js";
+import { createGitHubRequester, type PullRequestInfo } from "./resolve.js";
 
 /** The author of pull requests opened with the workflow's `GITHUB_TOKEN`. */
 export const WORKFLOW_BOT_LOGIN = "github-actions[bot]";

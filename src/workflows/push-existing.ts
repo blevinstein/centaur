@@ -1,5 +1,5 @@
 import type { Exec } from "./aws.js";
-import { BRANCH_PREFIX } from "./resolve.js";
+import { isCentaurBranch } from "./branch-name.js";
 import { isSafeRef, transplantAndPush } from "./transplant.js";
 
 export type PushExistingFailure =
@@ -24,7 +24,7 @@ export interface PushExistingOptions {
   exec?: Exec | undefined;
 }
 
-export const isValidHeadRef = (ref: string) => ref.startsWith(BRANCH_PREFIX) && isSafeRef(ref);
+export const isValidHeadRef = (ref: string) => isCentaurBranch(ref) && isSafeRef(ref);
 
 /** Pushes the workspace's changes onto the tip of an existing `centaur/` pull request branch. */
 export async function pushExisting(options: PushExistingOptions): Promise<PushExistingResult> {

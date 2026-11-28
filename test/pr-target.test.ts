@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { runBranch } from "../src/workflows/branch-name.js";
 import {
   checkCandidate,
   findPullRequestOnBranch,
@@ -23,16 +24,18 @@ describe("checkCandidate", () => {
     ]);
   });
 
-  it.each([`centaur/sprout-${THREAD_KEY}`, `centaur/sprout-${THREAD_KEY}-123456-2`])(
-    "accepts the thread branch %s",
-    async (headRef) => {
-      const { candidateDeps } = targetSetup();
+  it.each([
+    `centaur/sprout-${THREAD_KEY}`,
+    `centaur/sprout-${THREAD_KEY}-123456-2`,
+    runBranch("sprout", "weekly", "42"),
+    runBranch("sprout", "new", "42"),
+  ])("accepts the thread branch %s", async (headRef) => {
+    const { candidateDeps } = targetSetup();
 
-      await expect(
-        checkCandidate(candidateDeps, candidatePr(5, { headRef })),
-      ).resolves.toBeUndefined();
-    },
-  );
+    await expect(
+      checkCandidate(candidateDeps, candidatePr(5, { headRef })),
+    ).resolves.toBeUndefined();
+  });
 
   it("accepts a record naming the same bot", async () => {
     const { candidateDeps } = targetSetup({ links: { 5: { found: true, bot: "sprout" } } });
@@ -56,6 +59,12 @@ describe("checkCandidate", () => {
       { headRef: `centaur/sprout-2-${THREAD_KEY}` },
       "not_candidate",
     ],
+    [
+      "on a scheduled branch of another bot",
+      { headRef: runBranch("other", "weekly", "42") },
+      "not_candidate",
+    ],
+    ["on a run branch without a run id", { headRef: "centaur/sprout-weekly" }, "not_candidate"],
     ["on a branch with a malformed thread key", { headRef: "centaur/sprout-abc" }, "not_candidate"],
     [
       "on a branch with trailing text after the key",

@@ -94,9 +94,10 @@
   context by `PullRequestComment.association`. Unlisted humans are omitted, not fenced; a new
   comment source must set `association`. A new config key also needs `docs/config.md`, the defaults
   in `test/config.test.ts` and any fixture that builds the config by hand.
-- Test a thread branch (`centaur/<bot>-<thread key>[-<run id>-<attempt>]`) only with
-  `isThreadBranch` (`src/workflows/resolve.ts`), never `startsWith`: a bot name can prefix
-  another's (`sprout`, `sprout-2`).
+- Build a thread branch only with `threadBranch` or `runBranch` and test one only with
+  `isThreadBranch` (`src/workflows/branch-name.ts`), never `startsWith`: a bot name can prefix
+  another's (`sprout`, `sprout-2`). A scheduled or new-thread turn's branch is
+  `centaur/<bot>-<prompt or new>-<run id>`.
 - `mcp_servers` are checked against the Cedar policy `.centaur/mcp-policy.cedar` as it exists on the
   repository's default branch, fetched through the GitHub API (`src/workflows/mcp-policy-check.ts`),
   never the workspace copy, because a turn can run on any branch, merged with the global
@@ -119,7 +120,7 @@
   default-branch checkout (`.centaur-trusted`, via `config_root`); the PR branch is the workspace
   root. Don't use `./.github/actions` in a job that checks out untrusted code.
 - The structured-output fields `pr_action` and `existing_pr_number` are gated by the
-  `pull_requests` config; `prTargetFlags(config)` in `src/workflows/prepare.ts` feeds both the
+  `pull_requests` config; `promptTargets` in `src/workflows/prepare.ts` feeds both the
   schema and the prompt. `checkCandidate` in `src/workflows/pr-target.ts` is the only place a PR
   target is validated; never trust a PR number from the turn state. The turn state lives outside the workspace
   (`src/workflows/turn-state.ts`, `$RUNNER_TEMP/centaur-turn/`); pass `stateDir`, never a workspace path, to `finish`, `notifyFailure` and `describePullRequest`.

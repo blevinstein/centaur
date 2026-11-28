@@ -20,6 +20,7 @@ import {
   readThread,
   type ThreadStore,
 } from "./aws.js";
+import { runBranch, threadBranch as threadBranchName } from "./branch-name.js";
 import {
   assertSingleConfigStyle,
   committedExecutionMode,
@@ -183,18 +184,16 @@ export interface PrepareOutputs {
   config_root: string;
 }
 
-interface Turn {
-  mode: TurnState["mode"];
-  threadId?: string;
+type TurnStateOnly =
+  | "bot"
+  | "sessionDirectory"
+  | "promptName"
+  | "suspend"
+  | "outboundFiles"
+  | "replied";
+
+interface Turn extends Omit<TurnState, TurnStateOnly> {
   branch?: string;
-  pullRequest?: number;
-  replyTo?: number;
-  start?: StartTarget[];
-  policy: ContextPolicy;
-  marker?: string;
-  markerThreadId?: string;
-  suspendMarker?: string;
-  source?: ReactionSource;
   prompt: string;
   /** Where an approval request for this turn is raised; absent when the turn has no thread. */
   approvalThread?: ApprovalThread | undefined;
@@ -251,8 +250,6 @@ async function threadContext(
   const attachmentPath = await loadAttachments(deps, [...history, ...pending]);
   return { resumeSessionId, history, omitted, attachmentPath };
 }
-
-const safeRef = (value: string) => value.replaceAll(/[^A-Za-z0-9._-]/g, "-");
 
 export const sessionDirectory = (home: string, workspace: string) =>
   join(home, ".claude", "projects", workspace.replaceAll(/[^A-Za-z0-9]/g, "-"));
@@ -321,11 +318,7 @@ async function scheduledTurn(
   if (!prompt) throw new Error(`The Centaur config defines no prompt named "${name}"`);
   const scheduledTask = await readFile(join(rootDir, prompt.file), "utf8");
   const persistent = await persistentContext(deps, config, directory, prompt);
-  const targets = prTargetFlags(
-    config,
-    await existingTargets(deps, config, executionMode),
-    executionMode,
-  );
+  const targets = await promptTargets(deps, config, executionMode);
   return {
     mode: "start-thread",
     policy: persistent?.policy ?? prompt.context,
@@ -413,11 +406,7 @@ async function chatTurn(
         await clearReactions(deps.poster, source);
         return undefined;
       }
-      const targets = prTargetFlags(
-        config,
-        await existingTargets(deps, config, executionMode),
-        executionMode,
-      );
+      const targets = await promptTargets(deps, config, executionMode);
       return {
         mode: "start-thread",
         policy: config.context.default,
@@ -442,11 +431,7 @@ async function chatTurn(
       );
       const settings = platformSettings(config, threadPlatform(threadId));
       const canStaySilent = settings.respond_to === "all";
-      const targets = prTargetFlags(
-        config,
-        await existingTargets(deps, config, executionMode),
-        executionMode,
-      );
+      const targets = await promptTargets(deps, config, executionMode);
       return {
         mode: "reply",
         allowExisting: targets.allowExisting,
@@ -579,6 +564,12 @@ async function existingTargets(
     return NO_EXISTING_TARGETS;
   }
 }
+
+const promptTargets = async (
+  deps: PrepareDeps,
+  config: CentaurConfig,
+  executionMode: ExecutionMode,
+) => prTargetFlags(config, await existingTargets(deps, config, executionMode), executionMode);
 
 const prTargetFlags = (
   config: CentaurConfig,
@@ -718,20 +709,25 @@ export async function prepare(deps: PrepareDeps): Promise<PrepareOutputs> {
       : undefined;
 
   const outboundFiles = turn.mode === "reply" && config.attachments.outbound;
+  const {
+    prompt: _prompt,
+    branch: _branch,
+    approvalThread: _approvalThread,
+    model: _model,
+    effort: _effort,
+    resumeSessionId: _resumeSessionId,
+    canStaySilent: _canStaySilent,
+    allowExisting: _allowExisting,
+    ...carried
+  } = turn;
   const state: TurnState = {
-    mode: turn.mode,
+    ...(Object.fromEntries(Object.entries(carried).filter(([, value]) => value)) as Pick<
+      TurnState,
+      "mode" | "policy"
+    >),
     bot: config.bot,
-    policy: turn.policy,
     sessionDirectory: directory,
     ...(deps.promptName ? { promptName: deps.promptName } : {}),
-    ...(turn.threadId ? { threadId: turn.threadId } : {}),
-    ...(turn.pullRequest ? { pullRequest: turn.pullRequest } : {}),
-    ...(turn.replyTo ? { replyTo: turn.replyTo } : {}),
-    ...(turn.start ? { start: turn.start } : {}),
-    ...(turn.marker ? { marker: turn.marker } : {}),
-    ...(turn.markerThreadId ? { markerThreadId: turn.markerThreadId } : {}),
-    ...(turn.suspendMarker ? { suspendMarker: turn.suspendMarker } : {}),
-    ...(turn.source ? { source: turn.source } : {}),
     ...(suspend ? { suspend } : {}),
     ...(outboundFiles ? { outboundFiles } : {}),
   };
@@ -779,7 +775,9 @@ export async function prepare(deps: PrepareDeps): Promise<PrepareOutputs> {
 
   const branch =
     turn.branch ??
-    `centaur/${config.bot}-${turn.threadId ? threadKey(config.bot, turn.threadId) : safeRef(`${deps.promptName ?? "new"}-${deps.runId}`)}`;
+    (turn.threadId
+      ? threadBranchName(config.bot, threadKey(config.bot, turn.threadId))
+      : runBranch(config.bot, deps.promptName ?? "new", deps.runId));
   const threadBranch =
     turn.mode === "reply" && executionMode !== "direct" && deps.targets
       ? await startFromThreadBranch(

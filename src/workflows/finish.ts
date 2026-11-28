@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { OutboundFile } from "../poster-contract.js";
 import { threadKey } from "../thread-key.js";
 import type { PosterClient, ThreadStore } from "./aws.js";
+import { threadBranch } from "./branch-name.js";
 import { cleanBody, cleanTitle } from "./clean-text.js";
 import { approvalsRequest } from "./mcp-approval.js";
 import { readOutboundFiles } from "./outbound-files.js";
@@ -11,7 +12,7 @@ import { replyFields } from "./prompt.js";
 import { pullRequestDetails } from "./pull-request.js";
 import type { PullRequestWriter } from "./pull-request-comments.js";
 import { clearReactions } from "./reactions.js";
-import { BRANCH_PREFIX, REPLY_MARKER } from "./resolve.js";
+import { REPLY_MARKER } from "./resolve.js";
 import { readTurnState, writeTurnState } from "./turn-state.js";
 
 const DEFAULT_COMMIT_MESSAGE = "Address review comments";
@@ -324,7 +325,10 @@ async function openNewPullRequest(
     console.warn("::warning::pr_action new came without a pr_title; using a default title");
   }
   const original = await comment.github.head(comment.repository, state.pullRequest);
-  const branch = `${BRANCH_PREFIX}${state.bot}-${threadKey(state.bot, state.threadId)}-${newPr.runId}-${newPr.attempt}`;
+  const branch = threadBranch(state.bot, threadKey(state.bot, state.threadId), {
+    runId: newPr.runId,
+    attempt: newPr.attempt,
+  });
   const pushed = await newPr.push({
     branch,
     message: title || DEFAULT_NEW_TITLE,

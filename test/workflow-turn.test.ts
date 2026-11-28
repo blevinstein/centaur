@@ -2,6 +2,7 @@ import { readdir, readFile, writeFile } from "node:fs/promises";
 import { join, relative } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { threadKey } from "../src/thread-key.js";
+import { isThreadBranch } from "../src/workflows/branch-name.js";
 import { CONFIG_FILES } from "../src/workflows/config-file.js";
 import { finish, notifyFailure } from "../src/workflows/finish.js";
 import {
@@ -515,6 +516,7 @@ describe("prepare", () => {
     );
     const out = await prepare(deps({ promptName: "weekly", clientPayload: undefined }));
     expect(out.branch).toBe("centaur/sprout-weekly-42");
+    expect(isThreadBranch("sprout", out.branch)).toBe(true);
     expect(await prompt(root)).toContain("Post this week's tasks.");
     expect(await state(stateDir)).toMatchObject({
       mode: "start-thread",
