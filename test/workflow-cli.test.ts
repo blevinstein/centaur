@@ -3,6 +3,7 @@ import type { Exec } from "../src/workflows/aws.js";
 import { stepEnvsRunning } from "./action-fixtures.js";
 import { DIRECT_EXECUTION } from "./helpers/config-fixtures.js";
 import { commitFile, createClone, git } from "./helpers/git-fixtures.js";
+import { LEAKY_THREAD } from "./helpers/log-redaction-fixtures.js";
 import { issueComment } from "./helpers/resolve-fixtures.js";
 import {
   createRunnerEnv,
@@ -194,6 +195,18 @@ describe("the workflow CLI", () => {
 
     expect(result.exitCode).toBe(1);
     expect(result.errors).toEqual([expect.stringMatching(/^::error::No Centaur config in /)]);
+  });
+
+  it("annotates an error that is not a SafeError with only its class", async () => {
+    const { env } = await createRunnerEnv({ files: { ".centaur.yml": DIRECT_CONFIG } });
+
+    const result = await runWorkflowCommand("resolve-schedule", {
+      ...env,
+      GITHUB_OUTPUT: `/nonexistent/${LEAKY_THREAD}/out`,
+    });
+
+    expect(result.exitCode).toBe(1);
+    expect(result.errors).toEqual(["::error::Error"]);
   });
 
   it("keeps a multi-line failure on one annotation line", async () => {

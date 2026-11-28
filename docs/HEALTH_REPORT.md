@@ -37,7 +37,7 @@ from that.
 
 | Area | Status | Open findings | Last inspected |
 | --- | --- | --- | --- |
-| Security | needs attention | 1 high, 5 medium, 7 low, 1 info | 2026-11-26 |
+| Security | needs attention | 1 high, 5 medium, 6 low, 1 info | 2026-11-26 |
 | Reliability | minor issues | 1 medium, 11 low, 1 info | 2026-11-26 |
 | Architecture | minor issues | 4 medium, 1 low | 2026-11-26 |
 | Code quality | minor issues | 9 low, 1 info | 2026-11-26 |
@@ -67,7 +67,6 @@ findings are grouped at the end. Fixed and wontfix findings are listed in each a
 | ARCH-004 | medium | Two `ParameterStore` implementations | M | open | decide |
 | ARCH-005 | medium | Three hand-rolled GitHub REST clients | M | open | decide |
 | SEC-008, 009, 011, 012, 015, 020 | low | OIDC trust breadth, first-come `register`, unverified approval summary, symlink writes, install scripts and MCP token scope, name-prefix IAM scoping | S-M | open | fix or decide |
-| SEC-010 | low | The top-level runner error handler still prints any error message | S | partly done | fix |
 | REL-008..013, REL-015..019 | low | Resume dispatch skips the failure notice, small races, unbounded reads and loops, no alarms | S-M | open | fix |
 | ARCH-008, CODE-001..009 | low | Bundle check by hand, duplicated shapes and literals, type holes | S | open | fix |
 | TEST-004, 005, 008..011 | low | Smaller mirror tests, scripted chats, Docker for every run, local harnesses | S-M | open | fix |
@@ -225,11 +224,11 @@ Detail for every open finding in this area is in the private addendum.
 #### SEC-010: Some runner errors print IDs to the Actions log
 
 - **Severity / confidence / effort:** low / likely / S
-- **Status:** partly done (first seen 2026-11-26; `6b71cc2`, verified 2026-11-26)
-- **Evidence:** the S3 calls in `src/workflows/aws.ts:46-52, 175` now go through `runAws`, which masks
-  `s3://` URIs, and two warnings use `safeDetail`. The top-level handler `runCli` in
-  `src/workflows/program.ts:379-382` still prints any error's `message` as an `::error::` line.
-- **Recommendation:** print only `safeDetail(error)` there, or wrap the remaining sources.
+- **Status:** fixed (first seen 2026-11-26; fixed 2026-11-28)
+- **Evidence:** the S3 calls in `src/workflows/aws.ts` go through `runAws`, which masks `s3://`
+  URIs. The top-level handler `runCli` in `src/workflows/program.ts` prints only
+  `safeDetail(error)`: the message of a `SafeError`, else the error's class name. The config and
+  missing-environment errors are `SafeError`s, so their diagnostics still reach the log.
 
 #### SEC-011: MCP approval summary is unverified text
 

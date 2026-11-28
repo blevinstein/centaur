@@ -2,6 +2,7 @@ import { posix } from "node:path";
 import { formatIssues, isRepoRelativePath, parseCentaurConfig } from "../config/index.js";
 import { CONFIG_FILES } from "./config-file.js";
 import { fetchDefaultBranch, GitHubRequestError, type GitHubRequester } from "./resolve.js";
+import { SafeError } from "./safe-error.js";
 
 /** The repo-relative path of a file under a Centaur root, as a URL path. */
 export function repoFilePath(root: string, file: string): string {
@@ -47,6 +48,7 @@ export async function fetchDefaultBranchConfig(
     );
   }
   const result = parseCentaurConfig(texts[0] as string);
-  if (!result.ok) throw new Error(`The Centaur config is invalid:\n${formatIssues(result.issues)}`);
+  if (!result.ok)
+    throw new SafeError(`The Centaur config is invalid:\n${formatIssues(result.issues)}`);
   return result.config;
 }

@@ -8,6 +8,7 @@ import {
 } from "../config/index.js";
 import { type Exec, execCommand } from "./aws.js";
 import { gitIn } from "./push.js";
+import { SafeError } from "./safe-error.js";
 
 export const CONFIG_FILES = [".centaur/config.yml", ".centaur.yml"] as const;
 
@@ -55,7 +56,7 @@ export async function findConfigFile(base: string, root = "."): Promise<string> 
     );
   }
   if (!found[0]) {
-    throw new Error(`No Centaur config in ${dir}: expected ${CONFIG_FILES.join(" or ")}`);
+    throw new SafeError(`No Centaur config in ${dir}: expected ${CONFIG_FILES.join(" or ")}`);
   }
   return join(dir, found[0]);
 }
@@ -101,7 +102,8 @@ export async function readConfigText(base: string, root = ".") {
 
 export function parseConfigOrThrow(text: string): CentaurConfig {
   const result = parseCentaurConfig(text);
-  if (!result.ok) throw new Error(`The Centaur config is invalid:\n${formatIssues(result.issues)}`);
+  if (!result.ok)
+    throw new SafeError(`The Centaur config is invalid:\n${formatIssues(result.issues)}`);
   return result.config;
 }
 
