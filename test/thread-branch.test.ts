@@ -1,6 +1,7 @@
-import { access, readFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { exists } from "../src/workflows/config-file.js";
 import { pushExisting } from "../src/workflows/push-existing.js";
 import { checkoutBranch, startFromThreadBranch } from "../src/workflows/thread-branch.js";
 import { createClone, git } from "./helpers/git-fixtures.js";
@@ -24,12 +25,6 @@ const setup = async (options: { open?: boolean; hostile?: boolean } = {}) => {
     });
   return { ...clone, start, marker, candidateDeps };
 };
-
-const exists = (path: string) =>
-  access(path).then(
-    () => true,
-    () => false,
-  );
 
 describe("startFromThreadBranch", () => {
   it("starts the workspace from the tip of the thread branch with its upstream set", async () => {

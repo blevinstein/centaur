@@ -23,6 +23,7 @@ export {
   channelIdOf,
   chatIdOf,
   declaredPlatforms,
+  type ExecutionMode,
   isRepoRelativePath,
   type McpServer,
   PLATFORMS,

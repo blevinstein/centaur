@@ -3,6 +3,7 @@ import { basename, join, relative } from "node:path";
 import {
   type CentaurConfig,
   type ContextPolicy,
+  type ExecutionMode,
   type Platform,
   PROVIDER_SETTINGS,
   platformSettings,
@@ -22,10 +23,12 @@ import { runBranch, threadBranch as threadBranchName } from "./branch-name.js";
 import {
   assertSingleConfigStyle,
   committedExecutionMode,
+  exists,
   parseConfigOrThrow,
   readConfigText,
   resolveRoot,
 } from "./config-file.js";
+import { warning } from "./github-output.js";
 import { type Instructions, loadInstructions } from "./instructions.js";
 import {
   type ApprovalThread,
@@ -40,7 +43,6 @@ import { enforceMcpPolicy, type McpPolicyDeps } from "./mcp-policy-check.js";
 import { type CandidateDeps, listCandidates, type TargetDeps } from "./pr-target.js";
 import {
   buildPrompt,
-  type ExecutionMode,
   mcpApprovalSection,
   type PullRequestCandidate,
   projectFolderSection,
@@ -550,7 +552,7 @@ async function existingTargets(
     const candidates = await listCandidates(candidateDeps);
     return { allowExisting: candidates.length > 0, candidates };
   } catch (error) {
-    console.warn(`::warning::Could not list pull requests to update: ${safeDetail(error)}`);
+    warning(`Could not list pull requests to update: ${safeDetail(error)}`);
     return NO_EXISTING_TARGETS;
   }
 }
@@ -621,12 +623,6 @@ export function buildClaudeArgs(input: {
     ...(resumeSessionId ? [`--resume ${shellArg(resumeSessionId)}`] : []),
   ].join(" ");
 }
-
-const exists = (path: string) =>
-  readFile(path).then(
-    () => true,
-    () => false,
-  );
 
 const PROJECT_GUIDES = ["AGENTS.md", "CLAUDE.md"];
 

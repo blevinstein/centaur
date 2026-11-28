@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { PosterClient } from "./aws.js";
 import { isCentaurBranch } from "./branch-name.js";
+import { warning } from "./github-output.js";
 
 /** Hidden in every comment the agent posts, so `resolve` never answers its own output. */
 export const REPLY_MARKER = "<!-- centaur:reply -->";
@@ -64,7 +65,7 @@ function warnUnlessDenied(error: unknown): undefined {
   if (error instanceof GitHubRequestError && (error.status === 403 || error.status === 404)) return;
   const detail =
     error instanceof GitHubRequestError ? error.status : (error as Error).constructor.name;
-  console.warn(`::warning::could not check commenter permission (${detail})`);
+  warning(`could not check commenter permission (${detail})`);
 }
 
 const skip = (reason: string): ResolveOutputs => ({ skip: true, reason });

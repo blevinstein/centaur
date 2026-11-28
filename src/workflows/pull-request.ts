@@ -6,7 +6,7 @@ import { readTurnState } from "./turn-state.js";
 
 export { cleanBody, cleanTitle, MAX_BODY_LENGTH, MAX_TITLE_LENGTH } from "./clean-text.js";
 
-const DEFAULT_TITLE = "Centaur agent changes";
+export const DEFAULT_PR_TITLE = "Centaur agent changes";
 
 export interface PullRequestDetails {
   title: string;
@@ -31,8 +31,8 @@ export function pullRequestDetails(
   verb = "Opened",
 ): PullRequestDetails {
   const fallbackTitle = state.promptName
-    ? cleanTitle(`${DEFAULT_TITLE}: ${state.promptName}`)
-    : DEFAULT_TITLE;
+    ? cleanTitle(`${DEFAULT_PR_TITLE}: ${state.promptName}`)
+    : DEFAULT_PR_TITLE;
   const footer = `${origin(state, verb)} in [this workflow run](${runUrl}).`;
   const description = cleanBody(agent.body);
   return {

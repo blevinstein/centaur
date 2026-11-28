@@ -6,18 +6,18 @@ import { threadKey } from "../thread-key.js";
 import type { PosterClient, ThreadStore } from "./aws.js";
 import { threadBranch } from "./branch-name.js";
 import { cleanBody, cleanTitle } from "./clean-text.js";
+import { warning } from "./github-output.js";
 import { approvalsRequest } from "./mcp-approval.js";
 import { readOutboundFiles } from "./outbound-files.js";
 import type { StartTarget, TurnState } from "./prepare.js";
 import { replyFields } from "./prompt.js";
-import { pullRequestDetails } from "./pull-request.js";
+import { DEFAULT_PR_TITLE, pullRequestDetails } from "./pull-request.js";
 import type { PullRequestWriter } from "./pull-request-comments.js";
 import { clearReactions } from "./reactions.js";
 import { REPLY_MARKER } from "./resolve.js";
 import { readTurnState, writeTurnState } from "./turn-state.js";
 
 const DEFAULT_COMMIT_MESSAGE = "Address review comments";
-const DEFAULT_NEW_TITLE = "Centaur agent changes";
 
 const NO_REPLY = "the agent produced no structured reply";
 
@@ -199,9 +199,7 @@ async function deliver(
     } catch (error) {
       if (state.start.length === 1) throw error;
       const described = describeTarget(state, target);
-      console.warn(
-        `::warning::could not post to ${described} (${(error as Error).constructor.name})`,
-      );
+      warning(`could not post to ${described} (${(error as Error).constructor.name})`);
       delivery.failed.push(described);
     }
   }
@@ -220,12 +218,12 @@ async function attachedFiles(
   const none = { files: [], skipped: 0 };
   if (!result.files?.length) return none;
   if (state.mode !== "reply" || !state.outboundFiles || !deps.workspace) {
-    console.warn("::warning::ignoring files, which do not apply to this turn");
+    warning("ignoring files, which do not apply to this turn");
     return none;
   }
   const attached = await readOutboundFiles(deps.workspace, result.files);
   if (attached.skipped > 0) {
-    console.warn(`::warning::${attached.skipped} named files could not be attached`);
+    warning(`${attached.skipped} named files could not be attached`);
   }
   return attached;
 }
@@ -279,9 +277,7 @@ async function commentOnUpdatedPullRequest(
       `${REPLY_MARKER}\n**${details.title}**\n\n${details.body}`,
     );
   } catch (error) {
-    console.warn(
-      `::warning::could not comment on the updated pull request (${(error as Error).constructor.name})`,
-    );
+    warning(`could not comment on the updated pull request (${(error as Error).constructor.name})`);
   }
 }
 
@@ -290,7 +286,7 @@ async function bestEffort(what: string, step: () => Promise<unknown>) {
   try {
     await step();
   } catch (error) {
-    console.warn(`::warning::could not ${what} (${(error as Error).constructor.name})`);
+    warning(`could not ${what} (${(error as Error).constructor.name})`);
   }
 }
 
@@ -323,7 +319,7 @@ async function openNewPullRequest(
 ) {
   const title = cleanTitle(result.prTitle);
   if (!title) {
-    console.warn("::warning::pr_action new came without a pr_title; using a default title");
+    warning("pr_action new came without a pr_title; using a default title");
   }
   const original = await comment.github.head(comment.repository, state.pullRequest);
   const branch = threadBranch(state.bot, threadKey(state.bot, state.threadId), {
@@ -332,7 +328,7 @@ async function openNewPullRequest(
   });
   const pushed = await newPr.push({
     branch,
-    message: title || DEFAULT_NEW_TITLE,
+    message: title || DEFAULT_PR_TITLE,
     originalHeadSha: original.sha,
   });
   if (!pushed) return undefined;
@@ -347,7 +343,7 @@ async function openNewPullRequest(
     .filter(Boolean)
     .join(" ");
   return comment.github.createPullRequest(comment.repository, {
-    title: title || DEFAULT_NEW_TITLE,
+    title: title || DEFAULT_PR_TITLE,
     body: description ? `${description}\n\n---\n\n${footer}` : footer,
     head: branch,
     base,
@@ -385,8 +381,8 @@ async function finishComment(
       pushed = await comment.push(cleanTitle(result.prTitle) || DEFAULT_COMMIT_MESSAGE);
     }
   } catch (error) {
-    console.warn(
-      `::warning::could not push the changes to the pull request (${(error as Error).constructor.name})`,
+    warning(
+      `could not push the changes to the pull request (${(error as Error).constructor.name})`,
     );
     failed = true;
   }
@@ -422,9 +418,7 @@ async function finishComment(
         text: note,
       });
     } catch (error) {
-      console.warn(
-        `::warning::could not post the note to the chat thread (${(error as Error).constructor.name})`,
-      );
+      warning(`could not post the note to the chat thread (${(error as Error).constructor.name})`);
     }
   }
   return { threadId: state.threadId, pullRequest: state.pullRequest, opened: opened?.number };
@@ -435,7 +429,7 @@ function ignoreMisplacedTargets(state: TurnState, result: ReturnType<typeof extr
   const comment = state.mode === "comment";
   const misplaced = comment ? "existing_pr_number" : "pr_action";
   if ((comment ? result.existingPr : result.prAction) === undefined) return result;
-  console.warn(`::warning::ignoring ${misplaced}, which does not apply to this kind of turn`);
+  warning(`ignoring ${misplaced}, which does not apply to this kind of turn`);
   return comment ? { ...result, existingPr: undefined } : { ...result, prAction: undefined };
 }
 
@@ -479,9 +473,7 @@ async function suspendForApprovals(
     );
     return true;
   } catch (error) {
-    console.warn(
-      `::warning::could not suspend the thread for MCP server approval (${(error as Error).name})`,
-    );
+    warning(`could not suspend the thread for MCP server approval (${(error as Error).name})`);
     return false;
   }
 }

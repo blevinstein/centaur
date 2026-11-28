@@ -10,3 +10,5 @@ export async function writeOutputs(file: string, values: Record<string, string>)
 }
 
 export const maskValue = (value: string) => console.log(`::add-mask::${value}`);
+
+export const warning = (message: string) => console.warn(`::warning::${message}`);

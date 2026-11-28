@@ -1,13 +1,8 @@
 import type { Exec } from "./aws.js";
 import { isCentaurBranch } from "./branch-name.js";
-import { isSafeRef, transplantAndPush } from "./transplant.js";
+import { isSafeRef, type TransplantFailure, transplantAndPush } from "./transplant.js";
 
-export type PushExistingFailure =
-  | "invalid_ref"
-  | "patch_failed"
-  | "fetch_failed"
-  | "conflict"
-  | "push_rejected";
+export type PushExistingFailure = Exclude<TransplantFailure, "protected_path">;
 
 export type PushExistingResult =
   | { ok: true; commits: 0 }

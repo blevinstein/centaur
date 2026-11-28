@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { CentaurConfig, Platform } from "../config/index.js";
+import type { ExecutionMode, Platform } from "../config/index.js";
 import {
   type ChatMessage,
   MCP_APPROVAL_SERVERS_MAX,
@@ -42,8 +42,6 @@ updated by default, so omitting "existing_pr_number" is normal; set it only to l
 one of these pull requests instead.`;
 
 const SILENCE_CONTRACT = `To stay silent, set "ignore" to true and omit "reply".`;
-
-export type ExecutionMode = CentaurConfig["execution"]["mode"];
 
 /** What the agent is told about where its changes land, and how the output fields are worded for it. */
 const EXECUTION_TEXT: Record<ExecutionMode, { section: string; prTitle: string; prBody: string }> =

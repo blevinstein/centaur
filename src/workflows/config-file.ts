@@ -12,7 +12,7 @@ import { SafeError } from "./safe-error.js";
 
 export const CONFIG_FILES = [".centaur/config.yml", ".centaur.yml"] as const;
 
-const exists = (path: string) =>
+export const exists = (path: string) =>
   access(path).then(
     () => true,
     () => false,

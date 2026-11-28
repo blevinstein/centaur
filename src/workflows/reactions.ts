@@ -1,5 +1,6 @@
 import { UNREACT_MAX_MESSAGES } from "../poster-contract.js";
 import type { PosterClient } from "./aws.js";
+import { warning } from "./github-output.js";
 import { safeDetail } from "./safe-error.js";
 
 export interface ReactionSource {
@@ -22,6 +23,6 @@ export async function clearReactions(poster: PosterClient, source: ReactionSourc
       });
     }
   } catch (error) {
-    console.warn(`::warning::could not clear reactions: ${safeDetail(error)}`);
+    warning(`could not clear reactions: ${safeDetail(error)}`);
   }
 }

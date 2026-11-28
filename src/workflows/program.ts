@@ -23,7 +23,7 @@ import { maskValue, writeOutputs } from "./github-output.js";
 import { oidcTokenFetcher } from "./oidc-token.js";
 import { createPullRequestTargetClient, planForTurn, planOutputs } from "./pr-target.js";
 import { prepare } from "./prepare.js";
-import { describePullRequest } from "./pull-request.js";
+import { DEFAULT_PR_TITLE, describePullRequest } from "./pull-request.js";
 import { createPullRequestReader, createPullRequestWriter } from "./pull-request-comments.js";
 import { hasChanges, pushChanges, pushNewBranch } from "./push.js";
 import { pushDirect } from "./push-direct.js";
@@ -265,7 +265,7 @@ program.command("push-existing").action(async () => {
     headRef: env("TARGET_HEAD_REF"),
     number,
     pullRequestUrl: `${githubServerUrl()}/${repository}/pull/${number}`,
-    message: cleanTitle(process.env.PR_TITLE) || "Centaur agent changes",
+    message: cleanTitle(process.env.PR_TITLE) || DEFAULT_PR_TITLE,
     tempDir: process.env.RUNNER_TEMP || undefined,
   });
   if (!result.ok) console.log(`::notice::Could not update the pull request (${result.reason})`);
@@ -300,7 +300,7 @@ program.command("push-direct").action(async () => {
   const result = await pushDirect({
     workspace: workspace(),
     defaultBranch,
-    message: cleanTitle(process.env.PR_TITLE) || "Centaur agent changes",
+    message: cleanTitle(process.env.PR_TITLE) || DEFAULT_PR_TITLE,
     runUrl: env("RUN_URL"),
     tempDir: process.env.RUNNER_TEMP || undefined,
   });
