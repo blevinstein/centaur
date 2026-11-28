@@ -184,8 +184,6 @@ at `@main`, and an older runner ignores an unknown input (a warning), so land th
   requester; a root of `.` requests the existing path.
 - `centaur config check` from the sub-folder and with a path argument resolves the policy next to the
   config (`configRepoRoot` already does).
-- `test/turn-action.test.ts`: the `root` input reaches `prepare`, `plan-pr` and `finish` as
-  `CENTAUR_ROOT`.
 - A live check with two sub-folder bots (run in this repository): a message to each produces a PR
   touching its sub-folder, the comment turn answers it, the two bots do not run each other's turns
   and their concurrency groups do not collide.
