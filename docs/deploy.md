@@ -130,6 +130,9 @@ After the first deploy, store secrets with the [CLI](cli.md) and register repos 
 pushes to `main`, as the first job of the Deploy workflow (`verify`, which has no path filter, so a
 docs-only push is checked once too); the `deploy` job runs only if it passes.
 
+`.github/dependabot.yml` opens weekly, grouped update PRs for npm and GitHub Actions. Merging one
+deploys, so review them like any other change; they are not auto-merged.
+
 The `deploy` job:
 
 1. Runs in the GitHub `production` environment, one at a time (`concurrency: deploy-prod`, queued

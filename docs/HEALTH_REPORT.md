@@ -72,7 +72,7 @@ findings are grouped at the end. Fixed and wontfix findings are listed in each a
 | ARCH-008, CODE-001..009 | low | Bundle check by hand, duplicated shapes and literals, type holes | S | open | fix |
 | TEST-004, 005, 008..011 | low | Smaller mirror tests, scripted chats, Docker for every run, local harnesses | S-M | open | fix |
 | DOCS-008, 009, 011..014 | low | Doc gaps and stale references, `AGENTS.md` duplication | S | open | fix |
-| CI-004..006, 008..011 | low | Local deploy unguarded, rollback zip expiry, no tags, no Dependabot, leftovers, unlinted YAML, redeploy of older commits | S | open | fix |
+| CI-004..006, 009..011 | low | Local deploy unguarded, rollback zip expiry, no tags, leftovers, unlinted YAML, redeploy of older commits | S | open | fix |
 
 "Next step" is one of: fix, investigate, decide (needs a human call), monitor.
 
@@ -325,7 +325,7 @@ Detail for every open finding in this area is in the private addendum.
   widens the set of parties who can use it to anyone who can land a malicious package version.
 - **Recommendation:** install with `--mode=skip-build` (or `enableScripts: false`) in the deploy job
   and build only what `deploy-prod` needs; configure the AWS credentials after the build and
-  keep `id-token: write` off any step that runs third-party code. Dependabot for `npm` (CI-008)
+  keep `id-token: write` off any step that runs third-party code. Dependabot for `npm` (CI-008, fixed)
   would also reduce the exposure.
 
 #### SEC-019: Tool-gate policy, hook settings and entry script are agent-writable (suspicion)
@@ -965,10 +965,20 @@ run; the CI-002 evidence below is from the first run.
 #### CI-008: No automated dependency updates
 
 - **Severity / confidence / effort:** low / confirmed / S
-- **Status:** open (first seen 2026-11-26)
-- **Evidence:** there is no `dependabot.yml`. The AWS SDK, cedar-wasm, vitest, biome and jose are a
-  few patch releases behind.
-- **Recommendation:** add Dependabot for `npm` and `github-actions`.
+- **Status:** fixed (first seen 2026-11-26; fixed by `.github/dependabot.yml`)
+- **Evidence:** there was no `dependabot.yml`. The AWS SDK, cedar-wasm, vitest, biome and jose were
+  a few patch releases behind.
+- **Notes:**
+  - Dependabot's `npm` ecosystem reads Yarn Berry (v2+) lockfiles, so it covers this repo's Yarn 4
+    `yarn.lock`; the config groups AWS SDK packages and all other minor and patch bumps, with a
+    weekly schedule, a 7-day cooldown and at most 5 open PRs per ecosystem.
+  - `github-actions` also scans the composite actions under `.github/actions/*`.
+  - A merge to `main` deploys (see `docs/deploy.md`), so Dependabot PRs are reviewed by hand and
+    never auto-merged. The cooldown gives a malicious release time to be yanked (SEC-018).
+  - SEC-015 still applies: Dependabot PRs run `yarn install` in CI with install scripts enabled
+    until `enableScripts: false` lands.
+  - CI-010 (`actionlint`) will cover `dependabot.yml` only if it is also validated against the
+    Dependabot schema; `actionlint` checks workflows only.
 
 #### CI-009: Experiment leftovers
 
