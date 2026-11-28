@@ -39,36 +39,52 @@ const unreadable = (layer: PolicyLayer) => (error: unknown) => {
   throw new Error(`cannot read the ${layer} operator policy: ${(error as Error).message}`);
 };
 
-/** The server and tool names a policy's literals are checked against, the chat server included. */
+/** The built-in servers the config turns on, by the config key that enables each. */
+const builtInServers = (config: CentaurConfig) => [
+  ...(config.chat_tools.scope === "chat" ? [{ name: CHAT_SERVER_NAME, path: "chat_tools" }] : []),
+  ...(config.image_generation.enabled
+    ? [{ name: IMAGE_SERVER_NAME, path: "image_generation" }]
+    : []),
+];
+
+/**
+ * Whether any MCP tool can be allowed for a turn: a configured server or a built-in one. This
+ * decides whether the operator policy is read and the per-call tool gate is installed.
+ */
+export const hasMcpTools = (config: CentaurConfig) =>
+  Object.keys(config.mcp_servers).length > 0 || builtInServers(config).length > 0;
+
+/** The server and tool names a policy's literals are checked against, the built-in servers included. */
 export function policyLintContext(config: CentaurConfig): PolicyLintContext {
-  const chat = config.chat_tools.scope === "chat";
-  const images = config.image_generation.enabled;
+  const builtIn = builtInServers(config).map(({ name }) => name);
   return {
-    servers: [
-      ...Object.keys(config.mcp_servers),
-      ...(chat ? [CHAT_SERVER_NAME] : []),
-      ...(images ? [IMAGE_SERVER_NAME] : []),
-    ],
-    allowedTools: [
-      ...config.allowed_tools,
-      ...(chat ? [`mcp__${CHAT_SERVER_NAME}__*`] : []),
-      ...(images ? [`mcp__${IMAGE_SERVER_NAME}__*`] : []),
-    ],
+    servers: [...Object.keys(config.mcp_servers), ...builtIn],
+    allowedTools: [...config.allowed_tools, ...builtIn.map((name) => `mcp__${name}__*`)],
   };
 }
 
-const denyAll = (servers: CentaurConfig["mcp_servers"], message: string): McpPolicyResult => ({
-  issues: Object.keys(servers).map((name) => ({ path: `mcp_servers.${name}`, message })),
-  approvals: [],
-});
+/** Blocks every server, or the built-in feature switches when the config has no `mcp_servers`. */
+const denyAll = (config: CentaurConfig, message: string): McpPolicyResult => {
+  const names = Object.keys(config.mcp_servers);
+  const paths =
+    names.length > 0
+      ? names.map((name) => `mcp_servers.${name}`)
+      : builtInServers(config).map(({ path }) => path);
+  return { issues: paths.map((path) => ({ path, message })), approvals: [] };
+};
 
 export async function checkRepositoryMcpPolicy(
   config: CentaurConfig,
   deps: McpPolicyDeps | undefined,
 ): Promise<McpPolicyResult & { layers?: PolicyLayers; warnings?: string[] }> {
   const servers = config.mcp_servers;
-  if (Object.keys(servers).length === 0) return { issues: [], approvals: [] };
-  if (!deps) return denyAll(servers, "cannot read the operator policy without a GitHub token");
+  const builtInOnly = Object.keys(servers).length === 0;
+  if (!hasMcpTools(config)) return { issues: [], approvals: [] };
+  if (!deps) {
+    return builtInOnly
+      ? { issues: [], approvals: [] }
+      : denyAll(config, "cannot read the operator policy without a GitHub token");
+  }
   let layers: PolicyLayers;
   try {
     layers = {
@@ -76,18 +92,19 @@ export async function checkRepositoryMcpPolicy(
       repo: await fetchRepoPolicy(deps).catch(unreadable("repo")),
     };
   } catch (error) {
-    return denyAll(servers, (error as Error).message);
+    return denyAll(config, (error as Error).message);
   }
   if (layers.global === undefined && layers.repo === undefined) {
+    if (builtInOnly) return { issues: [], approvals: [] };
     return denyAll(
-      servers,
+      config,
       `no global operator policy and no ${MCP_POLICY_FILE} on the default branch`,
     );
   }
   const { errors, warnings } = policyProblems(layers, policyLintContext(config));
   if (errors.length > 0) {
     return denyAll(
-      servers,
+      config,
       `operator policy is invalid: ${errors.map(({ layer, message }) => `${layer}: ${message}`).join("; ")}`,
     );
   }
@@ -100,12 +117,13 @@ export async function checkRepositoryMcpPolicy(
 
 /**
  * Throws unless every server is permitted and both layers validate without warnings. Returns the
- * approvals and the layers read, which are undefined for a config without servers.
+ * approvals and the layers read, which are undefined for a config without MCP tools and for one
+ * with only built-in servers when no policy layer exists or none can be read without a GitHub token.
  */
 export async function enforceMcpPolicy(config: CentaurConfig, deps: McpPolicyDeps | undefined) {
   const { issues, approvals, layers, warnings = [] } = await checkRepositoryMcpPolicy(config, deps);
   if (issues.length > 0) {
-    throw new Error(`mcp_servers violate the operator policy:\n${formatIssues(issues)}`);
+    throw new Error(`the config violates the operator policy:\n${formatIssues(issues)}`);
   }
   for (const warning of warnings) console.log(`::warning::operator policy: ${warning}`);
   if (approvals.length > 0) console.log(`::notice::${formatApprovals(approvals)}`);

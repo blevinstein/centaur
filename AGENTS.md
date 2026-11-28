@@ -116,8 +116,11 @@
   `prepare` and `registerRepo` run the check before any other poster call and fail closed. Keep `src/config/mcp-policy.ts` (cedar-wasm,
   runner-only) out of the Lambda bundle: do not re-export it from `src/config/index.ts`.
 - `CallTool` policies (`checkToolCall`, `src/config/mcp-policy.ts`) run per MCP call in the `tool-gate`
-  `PreToolUse` hook (`src/workflows/tool-gate.ts`), installed by `prepare` through `--settings` (with `onFailure: "block"` and `--setting-sources user`) whenever
-  `mcp_servers` is non-empty. The hook command is a shell wrapper because Claude Code blocks only on exit
+  `PreToolUse` hook (`src/workflows/tool-gate.ts`), installed by `prepare` through `--settings` (with `onFailure: "block"`, `disableAllHooks: false` and `--setting-sources user`) whenever
+  the turn has any MCP tool: `mcp_servers` entries, the chat server or the image server
+  (`hasMcpTools`, `src/workflows/mcp-policy-check.ts`). A config with only built-in servers reads the
+  policy layers too: an unreadable or invalid layer fails the turn, no layer at all (or no GitHub
+  token) runs it ungated. The hook command is a shell wrapper because Claude Code blocks only on exit
   code 2: every failure and any stdout must become exit 2. `audit-tool-calls` re-checks the execution file
   after the agent. Both layers are validated (errors and warnings fail) in `register` and `prepare`, and
   the repo layer's server and tool literals are linted against `mcp_servers` and `allowed_tools`

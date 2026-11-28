@@ -6,6 +6,7 @@ import { checkRepositoryMcpPolicy } from "../src/workflows/mcp-policy-check.js";
 import { prepare } from "../src/workflows/prepare.js";
 import { auditToolCalls } from "../src/workflows/tool-audit.js";
 import { hookSettingsPath, readToolPolicy } from "../src/workflows/turn-state.js";
+import { IMAGE_CONFIG, IMAGE_KEY_ENV } from "./helpers/image-fixtures.js";
 import { APPROVAL_ENV, linearConfig } from "./helpers/mcp-approval-turn-fixtures.js";
 import { fakePolicyGitHub, PERMIT_ANY_REMOTE } from "./helpers/mcp-policy-fixtures.js";
 import {
@@ -13,12 +14,15 @@ import {
   FORBID_ACTION_TYPO,
   FORBID_DELETE_UNLESS_ALLOWED_ID,
   FORBID_SIBLING_ONLY,
+  forbidChatTool,
   forbidToolLiteral,
+  hookInput,
   linearToolsConfig,
+  runToolGate,
   writeTempFile,
 } from "./helpers/tool-policy-fixtures.js";
-import { scheduledSetup, setup } from "./helpers/turn-fixtures.js";
-import { message } from "./helpers/workflow-fixtures.js";
+import { chatConfigText, scheduledSetup, setup } from "./helpers/turn-fixtures.js";
+import { configText, message } from "./helpers/workflow-fixtures.js";
 
 const hi = [message("1", "hi")];
 const withPolicy = (...policies: string[]) =>
@@ -140,5 +144,76 @@ describe("prepare with a tool-call policy", () => {
     const { run } = await prepared(linearConfig(), FORBID_DELETE_UNLESS_ALLOWED_ID);
 
     await expect(readFile(join(run.root, "tool-policy.json"))).rejects.toThrow(/ENOENT/);
+  });
+});
+
+describe("prepare with only built-in MCP servers", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  const builtIn = async (
+    config: string,
+    github = fakePolicyGitHub({ policy: forbidChatTool() }),
+  ) => {
+    const run = await setup(hi, config);
+    const out = await prepare(run.deps({ env: IMAGE_KEY_ENV, mcpPolicy: github.deps }));
+    return { run, out, github };
+  };
+
+  it("installs the gate for chat tools and refuses a forbidden chat call through the real hook", async () => {
+    const { run, out } = await builtIn(chatConfigText());
+
+    expect(out.claude_args).toContain(`--settings ${hookSettingsPath(run.stateDir)}`);
+    expect(out.claude_args).toMatch(/--setting-sources user(?= |$)/);
+    const call = hookInput("mcp__centaur-chat__search_chat", { query: "x" });
+    const refused = await runToolGate(run.stateDir, call);
+    expect(refused.exitCode).toBe(2);
+    expect(refused.stderr).toMatch(/forbidden by policy repo\.0/);
+    const other = await runToolGate(run.stateDir, hookInput("mcp__centaur-images__generate_image"));
+    expect(other.exitCode).toBeUndefined();
+  });
+
+  it("installs the gate for image tools and audits their calls", async () => {
+    const policy = forbidToolLiteral("centaur-images", "generate_image");
+    const { run, out } = await builtIn(configText(IMAGE_CONFIG), fakePolicyGitHub({ policy }));
+
+    expect(out.claude_args).toContain(`--settings ${hookSettingsPath(run.stateDir)}`);
+    const execution = await writeTempFile(
+      "execution.json",
+      executionWithCalls([{ name: "mcp__centaur-images__generate_image" }]),
+    );
+    await expect(auditToolCalls(run.stateDir, execution)).rejects.toThrow(/forbidden by policy/);
+  });
+
+  it("changes nothing for a config with no MCP tools, and reads no policy", async () => {
+    const github = fakePolicyGitHub({ policy: forbidChatTool() });
+    const run = await setup(hi);
+
+    const out = await prepare(run.deps({ mcpPolicy: github.deps }));
+
+    expect(out.claude_args).not.toMatch(/--settings|--setting-sources|--mcp-config/);
+    expect(github.paths).toEqual([]);
+    expect(github.posterRequests).toEqual([]);
+    await expect(readToolPolicy(run.stateDir)).rejects.toThrow(/ENOENT/);
+  });
+
+  it("runs ungated when no policy layer exists", async () => {
+    const run = await setup(hi, chatConfigText());
+
+    const out = await prepare(run.deps({ mcpPolicy: fakePolicyGitHub().deps }));
+
+    expect(out.claude_args).not.toContain("--settings");
+    await expect(readToolPolicy(run.stateDir)).rejects.toThrow(/ENOENT/);
+  });
+
+  it.each<[string, Parameters<typeof fakePolicyGitHub>[0], RegExp]>([
+    ["an unreadable global layer", { posterFails: true }, /chat_tools: cannot read the global/],
+    ["an unreadable repo layer", { contentsStatus: 500 }, /chat_tools: cannot read the repo/],
+    ["an invalid policy", { policy: FORBID_ACTION_TYPO }, /chat_tools: operator policy is invalid/],
+  ])("fails closed on %s", async (_name, options, message) => {
+    const run = await setup(hi, chatConfigText());
+
+    await expect(prepare(run.deps({ mcpPolicy: fakePolicyGitHub(options).deps }))).rejects.toThrow(
+      message,
+    );
   });
 });

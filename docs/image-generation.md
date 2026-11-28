@@ -42,8 +42,8 @@ out of `allowed_tools` for a bot with image generation, and cap spend on the Ope
 
 `centaur-images` is built in like `centaur-chat`: it is not an `mcp_servers` entry, so it does not
 go through the approval flow, a configured `mcp_servers.centaur-images` is rejected, and the repo's
-Cedar policy can name it (`Server::"centaur-images"`, `mcp__centaur-images__*`) but `CallTool`
-policies only run on turns that also have `mcp_servers` ([tool-call policy](mcp.md#tool-call-policy)).
+Cedar policy can name it (`Server::"centaur-images"`, `mcp__centaur-images__*`) in `CallTool`
+policies, which run on every turn that has the image server ([tool-call policy](mcp.md#tool-call-policy)).
 It exists for every turn kind, with or without a thread. It is runner-only: its code is not in
 `dist/lambda/index.mjs`.
 

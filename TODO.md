@@ -96,7 +96,7 @@ Every item here is **[HUMAN APPROVAL]**: do not start one without the maintainer
       Code `PreToolUse` hook, failing closed. Design, the catalogue of ways a misconfiguration could
       grant too much, and the hardening steps (schema validation, literal lint, exit-2 hook
       contract, post-run audit, settings isolation, dry-run command):
-      [docs/proposals/mcp-tool-policy.md](docs/proposals/mcp-tool-policy.md). Built 2026-11-26 after a live probe of the hook (see the proposal). Open follow-ups: probe whether an agent with `Bash` can disable the gate through user-scope settings, and install the gate for configs with only the chat server.
+      [docs/proposals/mcp-tool-policy.md](docs/proposals/mcp-tool-policy.md). Built 2026-11-26 after a live probe of the hook (see the proposal). The gate is installed for any turn with MCP tools, built-in servers included, and `disableAllHooks: false` in its settings outranks a user-scope disable (probed 2026-11-28). Open follow-up: whether an agent with `Bash` can write the user-scope settings file mid-session past Claude Code's own path check.
 - [ ] Plan for long-running agent turns (>15 mins). Turns run on the runner, so the real limits are
       the job's `timeout-minutes` and cost, not a Lambda limit. This may happen if we are using MCP
       tools etc which take a while to respond. Approval waits are handled by suspend and resume
@@ -199,8 +199,8 @@ Every item here is **[HUMAN APPROVAL]**: do not start one without the maintainer
       hold on this install (Chat search 6, confirmed done 2026-11-27).
 - [ ] **[HUMAN ACTION]** Confirm live that an operator `forbid` on `CallTool` for `centaur-chat` reaches
       the agent as a tool error under `claude-code-action` (Chat context 6; see
-      [Tool gate](docs/chat-context.md#tool-gate)). Needs a config with `mcp_servers` set, since the
-      hook installs only then.
+      [Tool gate](docs/chat-context.md#tool-gate)). Works with a config that has only the chat
+      server, since the hook installs for any turn with MCP tools.
 - [ ] **[HUMAN ACTION]** Approvers live check: a second account sends the bot `approver request`
       in a direct message, the admin approves it, and `centaur approvers list` shows them; the
       admin tries `approver add` by Telegram reply and by Slack mention, and the approver can

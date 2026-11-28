@@ -735,10 +735,6 @@ export async function prepare(deps: PrepareDeps): Promise<PrepareOutputs> {
       .join("\n\n"),
   );
   await writeTurnState(deps.stateDir, state);
-  if (policyLayers) {
-    await writeToolPolicy(deps.stateDir, { bot: config.bot, layers: policyLayers });
-    await writeHookSettings(deps.stateDir, toolGateSettings(deps.stateDir));
-  }
   const chatTools = turn.threadId !== undefined && chatToolsEnabled(config);
   const slackSearch = turn.threadId !== undefined && slackSearchEnabled(config, turn.threadId);
   if (chatTools) await writeOidcCredentials(deps.stateDir, deps.env);
@@ -759,6 +755,11 @@ export async function prepare(deps: PrepareDeps): Promise<PrepareOutputs> {
       : {}),
   };
   const hasMcpServers = Object.keys(mcpServers).length > 0;
+  const gated = hasMcpServers && policyLayers !== undefined;
+  if (gated) {
+    await writeToolPolicy(deps.stateDir, { bot: config.bot, layers: policyLayers });
+    await writeHookSettings(deps.stateDir, toolGateSettings(deps.stateDir));
+  }
   if (hasMcpServers) {
     await writeFile(join(deps.workspace, MCP_CONFIG_FILE), JSON.stringify({ mcpServers }), {
       mode: 0o600,
@@ -817,7 +818,7 @@ export async function prepare(deps: PrepareDeps): Promise<PrepareOutputs> {
       chatTools,
       skills: skills.builtin.length + skills.consumer.length > 0,
       mcpConfig: hasMcpServers ? MCP_CONFIG_FILE : undefined,
-      settings: policyLayers ? hookSettingsPath(deps.stateDir) : undefined,
+      settings: gated ? hookSettingsPath(deps.stateDir) : undefined,
       branchCheckedOut: threadBranch !== undefined,
     }),
   };

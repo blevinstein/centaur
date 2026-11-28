@@ -121,7 +121,7 @@ accept that the agent can read them. This is the same trust placed in the existi
 ```
 
 `prepare` writes this beside `prompt.md` and adds `--mcp-config .centaur-turn/mcp.json` to
-`claude_args` only when `mcp_servers` is non-empty, so repos without servers are unchanged. The
+`claude_args` only when the turn has an MCP server (a configured one, or the built-in chat or image server), so repos without MCP tools are unchanged. The
 remote `type` is `http` (streamable HTTP); `sse` is not supported. The mapping from config to JSON
 is a pure function in `src/workflows/`, unit-tested without the filesystem.
 
@@ -228,8 +228,8 @@ that precedes the check. The poster is invoked with IAM-authorized AWS credentia
 file and a 404 for the repo file), the poster call fails, the repo file or repository cannot be
 fetched (any other error), either policy does not parse, or evaluation errors. Messages name the
 layer that failed (`cannot read the global operator policy: ...`, `operator policy is invalid: global: ...`)
-or the policy that denied (`forbidden by policy global.0`). A config without `mcp_servers` never
-fetches a policy.
+or the policy that denied (`forbidden by policy global.0`). A config with no MCP tool never
+fetches a policy; one with only built-in servers is described under [Enforcement](#tool-call-policy).
 
 **Model.** Each server is a request: principal `Bot::"<bot>"`, action `Action::"UseServer"`, resource
 `McpServer::"<name>"`. The resource attributes are always all present:
@@ -429,9 +429,14 @@ evaluates the local `.centaur/mcp-policy.cedar` next to the config (`--global-po
 layer, `--root` a sub-folder) and prints `allowed` or `refused: forbidden by policy repo.1`
 ([cli.md](cli.md)).
 
-**Enforcement.** Whenever `mcp_servers` is non-empty, `prepare` saves the merged layers and the bot
+**Enforcement.** Whenever the turn has any MCP tool (`mcp_servers` entries, the chat server, or the
+image server; `hasMcpTools`), `prepare` saves the merged layers and the bot
 name in the turn state directory, outside the workspace, writes a Claude Code settings file there with
-a `PreToolUse` hook on `mcp__.*`, and passes it with `--settings` and `--setting-sources user`. The
+a `PreToolUse` hook on `mcp__.*`, and passes it with `--settings` and `--setting-sources user`. For a
+config with only built-in servers, `UseServer` has nothing to authorize, so the layers are read only
+for `CallTool`: an unreadable layer (poster or GitHub error) or an invalid policy fails the turn like
+it does for servers, a config with no global layer and no repo policy file runs ungated, and so does a
+run without a GitHub token. The failure is reported on `chat_tools` or `image_generation`. The
 hook runs `centaur-workflow tool-gate` with the call on stdin and a 15 second timeout
 (`toolGateSettings`, `src/workflows/tool-gate.ts`). These behaviors were confirmed on 2026-11-26 against
 `claude-code-action@v1` with Claude Code 2.1.332:
@@ -464,13 +469,21 @@ It is the backstop for a gate that did not run, was disabled or failed open; it 
 
 - The saved policy and settings sit in the turn state directory, which the agent's file tools cannot
   reach. A `Bash` tool, when `allowed_tools` includes it, can write there, and can write the user-scope
-  files under `$HOME/.claude` (`settings.json`), which `--setting-sources user` still loads. Whether a
-  user-scope `disableAllHooks` disables a `--settings` hook was not probed, so do not assume it does
-  not. The audit reads the same saved policy, so it catches a disabled hook but not a rewritten policy.
+  files under `$HOME/.claude` (`settings.json`), which `--setting-sources user` still loads.
+  Probed 2026-11-28 with Claude Code 2.1.332 (`claude -p`, a temp `HOME`, a hook passed through `--settings`
+  that logs every call and blocks `Read`): a `{"disableAllHooks": true}` in the user-scope file written
+  before the session did disable the `--settings` hook, and the same file with `"disableAllHooks": false`
+  in the `--settings` file did not (the hook still ran and blocked). `toolGateSettings` therefore sets
+  `disableAllHooks: false`. The settings docs say `--settings` outranks user scope and only managed
+  settings outrank `--settings`; no managed scope is used here. Writing the file mid-session through a
+  `Bash` call was refused by Claude Code's own permission check on its settings path, so whether a
+  mid-session write takes effect was not established (a write made by another hook in the same batch
+  did not stop the next call being gated); the override above applies to it as well, from the same
+  precedence. The audit reads the same saved policy, so it catches a disabled hook but not a rewritten policy.
 - Other routes to the same capability, such as `Bash` with `curl` or `gh` and secrets in the
   environment, are outside MCP policy. Keep `Bash` out of `allowed_tools` for a bot whose policy
   matters.
-- With no `mcp_servers` there is no gate, even for the chat server.
+- With no MCP tool at all (no `mcp_servers`, no chat server, no image server) there is no gate.
 
 Design notes: [proposals/mcp-tool-policy.md](proposals/mcp-tool-policy.md).
 

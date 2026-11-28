@@ -211,17 +211,17 @@ The tools are also how the agent reaches messages the
 ## Tool gate
 
 The per-call `CallTool` gate (a Claude Code `PreToolUse` hook that evaluates operator Cedar policy
-per call, [Tool-call policy](mcp.md#tool-call-policy)) covers this server when the config also has
-`mcp_servers`, because the hook is installed only then. For this server that means:
+per call, [Tool-call policy](mcp.md#tool-call-policy)) covers this server: `prepare` installs the hook for any turn with MCP tools, the chat server
+included. For this server that means:
 
 - **Enforced:** the server runs only when `chat_tools.scope` is `chat` and the turn has a
   dispatched thread; its tools are in `--allowedTools` for that turn only (`mcp__centaur-chat__*`);
   the poster enforces the OIDC repo binding, the approved chat, the dispatched-thread chat, the
-  sender filter and the caps whatever the server asks for. With `mcp_servers` set, an operator
+  sender filter and the caps whatever the server asks for. An operator
   `forbid` on `CallTool` for `centaur-chat` or one of its tools refuses the call (unit-tested against
   the server's registered tool names).
-- **Not enforced:** a `CallTool` `forbid` on a config with no `mcp_servers`, which installs no hook;
-  the `UseServer` check does not apply to the chat server either. To disable the tools, set
+- **Not enforced:** the `UseServer` check does not apply to the chat server, and a config with no
+  global layer and no repo policy file runs ungated. To disable the tools, set
   `scope: thread`.
 - **To confirm live:** that the denial reaches the agent as a tool error under
   `claude-code-action`.
@@ -271,7 +271,7 @@ Each step lands with tests and docs.
    `fetchChannelMessages`. Verify Slack limits on a real app (**[HUMAN ACTION]**).
 4. **Done.** `src/mcp/chat-server.ts` (`createChatServer`, `serveChatServer`) with the handle and cursor mapping, fenced output and caps, using the MCP SDK and a `ChatPosterClient` interface; unit-tested against a fake client over an in-memory transport.
 5. **Done.** The poster-backed client, the stdio entry `src/mcp/chat-server-main.ts` (spawned-process test against a fake `aws` and token endpoint), `prepare` writing the server into `mcp.json`, extending the allowlist and adding the prompt block; `dist/` builds it and the Lambda bundle does not contain it.
-6. **Partly done.** The per-call gate honors a `CallTool` `forbid` on `centaur-chat` (unit-tested; see [Tool gate](#tool-gate)), but only for a config with `mcp_servers`. Open: the live confirmation that a denial reaches the agent as a tool error under `claude-code-action` (a Backlog `[HUMAN ACTION]` item in [TODO.md](../TODO.md)).
+6. **Partly done.** The per-call gate honors a `CallTool` `forbid` on `centaur-chat` (unit-tested; see [Tool gate](#tool-gate)), including a config with only the chat server. Open: the live confirmation that a denial reaches the agent as a tool error under `claude-code-action` (a Backlog `[HUMAN ACTION]` item in [TODO.md](../TODO.md)).
 7. **Partly done.** Real run on `centaur-hello` in each platform: the agent in one thread summarizes another
    (**[HUMAN ACTION]**). Slack is verified live (reply and log checks); Telegram is open. Tracked as a Backlog item in [TODO.md](../TODO.md).
 

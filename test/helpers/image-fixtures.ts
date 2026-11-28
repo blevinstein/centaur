@@ -9,6 +9,10 @@ import { createWorkspace } from "./workflow-fixtures.js";
 export const PNG = Buffer.from("fake-png-bytes");
 export const API_KEY = "sk-or-test-key";
 
+export const IMAGE_CONFIG =
+  "image_generation: {enabled: true, model: openai/gpt-image-2, max_calls: 2}";
+export const IMAGE_KEY_ENV = { OPENROUTER_API_KEY: "sk-or-secret" };
+
 export const imageResponse = (
   images: { bytes?: Buffer; media_type?: string }[] = [{}],
   cost = 0.04,

@@ -5,11 +5,10 @@ import { IMAGE_SERVER_ENV } from "../src/mcp/server-config.js";
 import { IMAGE_SERVER_ENTRY } from "../src/workflows/mcp-config.js";
 import { MCP_CONFIG_FILE, prepare } from "../src/workflows/prepare.js";
 import { envRef } from "./helpers/config-fixtures.js";
+import { IMAGE_CONFIG, IMAGE_KEY_ENV as KEY } from "./helpers/image-fixtures.js";
 import { setup } from "./helpers/turn-fixtures.js";
 import { configText, message } from "./helpers/workflow-fixtures.js";
 
-const IMAGE_CONFIG = "image_generation: {enabled: true, model: openai/gpt-image-2, max_calls: 2}";
-const KEY = { OPENROUTER_API_KEY: "sk-or-secret" };
 const TOOLS_RULE = "mcp__centaur-images__*";
 
 describe("prepare with image generation", () => {
