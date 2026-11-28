@@ -271,7 +271,7 @@ run.
 
 Unit tests (Vitest, helpers in `test/helpers`, no per-test functions; implemented in
 `test/skills-install.test.ts`, `test/workflow-skills.test.ts`, `test/skills-files.test.ts`,
-`test/reply-schema.test.ts`, `test/config.test.ts` and `test/turn-action.test.ts`):
+`test/reply-schema.test.ts` and `test/config.test.ts`):
 
 - `installSkills` copies the built-ins, removes stale `centaur-*`, leaves other user skills alone,
   rejects a consumer skill with `hooks`, `.claude-plugin/plugin.json` or an out-of-list

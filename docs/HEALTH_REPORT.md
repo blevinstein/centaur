@@ -41,7 +41,7 @@ from that.
 | Reliability | minor issues | 1 medium, 11 low, 1 info | 2026-11-26 |
 | Architecture | minor issues | 5 medium, 1 low | 2026-11-26 |
 | Code quality | minor issues | 9 low, 1 info | 2026-11-26 |
-| Testing | minor issues | 1 medium, 6 low, 1 info | 2026-11-26 |
+| Testing | minor issues | 6 low, 1 info | 2026-11-26 |
 | Build & CI | minor issues | 1 medium, 7 low, 1 info | 2026-11-26 |
 | Dependencies | healthy | 3 info | 2026-11-26 |
 | Docs & DX | minor issues | 1 medium, 6 low | 2026-11-26 |
@@ -63,7 +63,6 @@ findings are grouped at the end. Fixed and wontfix findings are listed in each a
 | SEC-019 | medium | Tool-gate policy, hook settings and entry script are agent-writable (suspicion) | S | open | investigate |
 | ARCH-007 | medium | Lambda `register` parses the full config schema | S | open | fix |
 | DOCS-004 | medium | `TODO.md` and Beads both claim to be the tracker | M | open | decide |
-| TEST-002 | medium | `turn-action.test.ts` is almost all mirror tests | M | open | fix |
 | ARCH-002 | medium | Poster results are untyped on the runner | M | open | fix |
 | ARCH-003 | medium | Structured-output contract is defined in three places | M | open | fix |
 | ARCH-004 | medium | Two `ParameterStore` implementations | M | open | decide |
@@ -794,11 +793,14 @@ The bodies of the largest suites were not read.
 #### TEST-002: `turn-action.test.ts` is almost all mirror tests
 
 - **Severity / confidence / effort:** medium / confirmed / M
-- **Status:** open (first seen 2026-11-26, last verified 2026-11-26)
+- **Status:** fixed (first seen 2026-11-26; fixed in this change, verified 2026-11-28)
 - **Evidence:** `test/turn-action.test.ts:9-85` asserts step IDs, `if:` strings and env-key lists
   as literals.
 - **Recommendation:** replace with the correspondence test in TEST-006, then delete these. Also
   update the `AGENTS.md` line that names this file.
+- **Notes:** the mirror tests were deleted. `test/workflow-cli.test.ts` already checks each action step
+  sets the env names its command requires; `test/turn-action.test.ts` now checks that the tool call
+  audit is fatal and precedes every push and post step.
 
 #### TEST-003: `infra.test.ts` mixes mirrors with correspondence tests
 

@@ -125,8 +125,8 @@
   (`src/workflows/turn-state.ts`, `$RUNNER_TEMP/centaur-turn/`); pass `stateDir`, never a workspace path, to `finish`, `notifyFailure` and `describePullRequest`.
 - A value that reaches `finish` through the turn action needs both an env entry in
   `.github/actions/turn/action.yml` and a dep in the `finish` command in `src/workflows/program.ts`.
-  `plan-pr` and `finish` get `CENTAUR_CONFIG_ROOT` from `inputs.config_root`
-  (`test/turn-action.test.ts`).
+  `plan-pr` and `finish` get `CENTAUR_CONFIG_ROOT` from `inputs.config_root`. `test/workflow-cli.test.ts`
+  checks that each action step sets the env names its command requires.
 - Tests must not synchronize on side-effecting probes such as `acquireLock`; wait on a gate the
   handler opens, and fake `Date` instead of sleeping past a TTL.
 - Read the config only through `findConfigFile`/`readConfigText` (`src/workflows/config-file.ts`);

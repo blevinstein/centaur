@@ -8,6 +8,7 @@ export interface ActionStep {
   if?: string;
   env?: Record<string, string>;
   run?: string;
+  uses?: string;
 }
 
 interface Action {
