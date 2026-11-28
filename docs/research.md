@@ -199,7 +199,7 @@ pull-request links, register) get their adapters from `createState`, connected w
 per Lambda container for the receiver, and once per key prefix (cached) for the poster. `Chat` is handed
 the same instance and calls `connect()` again, which returns immediately.
 
-`test/chat-dynamodb-state.test.ts` drives a real `Chat` (fake platform adapter) against the
+`test/chat-dynamodb-state.dynamo.test.ts` drives a real `Chat` (fake platform adapter) against the
 adapter on DynamoDB Local. How the core uses the interface:
 
 - `appendToList` is called only for thread history (`msg-history:<threadId>` and, when it differs,

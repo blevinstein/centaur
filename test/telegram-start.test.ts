@@ -1,57 +1,15 @@
-import { createMemoryState } from "@chat-adapter/state-memory";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { REQUESTED_TEXT } from "../src/lambda/access-requests.js";
-import { encodeClaim } from "../src/lambda/admin-claim-record.js";
 import { CLAIMED_TEXT, INVALID_CODE_TEXT } from "../src/lambda/admin-claims.js";
-import { createReceiver } from "../src/lambda/receiver.js";
-import { writeRegistryEntry } from "../src/lambda/registry.js";
 import {
   ADMIN_ID,
   ADMIN_PARAMETER,
   CLAIM_CODE,
   CLAIM_PARAMETER,
 } from "./helpers/access-fixtures.js";
-import {
-  ALLOWED_USER_ID,
-  fakeAttachments,
-  fakeDispatcher,
-  fakeLogger,
-  fakeParameterStore,
-  PARAMETERS,
-  REGISTERED_ENTRY,
-  STRANGER_USER_ID,
-} from "./helpers/receiver-fixtures.js";
+import { ALLOWED_USER_ID, STRANGER_USER_ID } from "./helpers/receiver-fixtures.js";
 import { strictStates } from "./helpers/strict-state.js";
-import { stubTelegram, telegramUpdate } from "./helpers/telegram-fixtures.js";
-
-async function startUpdate(
-  userId: string,
-  text: string,
-  { claim, strict }: { claim?: Date | undefined; strict?: ReturnType<typeof strictStates> } = {},
-) {
-  const params = fakeParameterStore({
-    ...PARAMETERS,
-    [ADMIN_PARAMETER]: ADMIN_ID,
-    "/centaur/bots/garden/platforms/telegram/approved-users/1001": "{}",
-    ...(claim ? { [CLAIM_PARAMETER]: encodeClaim("garden", CLAIM_CODE, claim) } : {}),
-  });
-  const dispatcher = fakeDispatcher();
-  const state = strict?.inner("") ?? createMemoryState();
-  await state.connect();
-  await writeRegistryEntry(state, "garden", REGISTERED_ENTRY);
-  const handler = await createReceiver({
-    params,
-    createState: strict?.createState ?? (() => state),
-    attachments: fakeAttachments(),
-    dispatcher,
-    logger: fakeLogger(),
-  });
-  const response = await handler(
-    telegramUpdate({ chatId: Number(userId), chatType: "private", userId: Number(userId), text }),
-  );
-  expect(response.status).toBe(200);
-  return { params, dispatcher };
-}
+import { startUpdate, stubTelegram } from "./helpers/telegram-fixtures.js";
 
 const inFuture = () => new Date(Date.now() + 60_000);
 const inPast = () => new Date(Date.now() - 60_000);

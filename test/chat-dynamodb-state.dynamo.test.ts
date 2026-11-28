@@ -1,9 +1,12 @@
 import { createDynamoDBState } from "@blevinstein/chat-state-dynamodb";
-import type { Message } from "chat";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createFreshTable, scanItems } from "./helpers/dynamodb-local.js";
 import {
-  createGate,
+  chatWithBlockedFirstMessage,
+  createFreshTable,
+  freshState,
+  scanItems,
+} from "./helpers/dynamodb-local.js";
+import {
   FAKE_CHANNEL_ID,
   FAKE_PLATFORM,
   FAKE_THREAD_ID,
@@ -19,7 +22,6 @@ const QUEUE_ROW_MIN_TTL_MS = 60_000;
 const CLOCK_SLACK_MS = 5_000;
 const LIST_HEADER_SK = "#";
 
-const ids = (messages: Message[]) => messages.map((message) => message.id);
 const pks = (items: Record<string, unknown>[]) => items.map((item) => String(item.pk)).sort();
 
 function expectExpiryWithin(item: Record<string, unknown> | undefined, ttlMs: number) {
@@ -27,11 +29,6 @@ function expectExpiryWithin(item: Record<string, unknown> | undefined, ttlMs: nu
   expect(expiresAt).toBeGreaterThan(Date.now() + ttlMs - CLOCK_SLACK_MS);
   expect(expiresAt).toBeLessThanOrEqual(Date.now() + ttlMs);
   expect(item?.ttl).toBe(Math.ceil(expiresAt / 1000));
-}
-
-async function freshState() {
-  const table = await createFreshTable();
-  return { table, state: createDynamoDBState(table) };
 }
 
 describe("Chat on the DynamoDB state adapter: default drop strategy", () => {
@@ -96,25 +93,6 @@ describe("Chat on the DynamoDB state adapter: queue strategy", () => {
   afterEach(() => {
     vi.useRealTimers();
   });
-
-  async function chatWithBlockedFirstMessage(concurrency: object) {
-    const { table, state } = await freshState();
-    const harness = await startFakeChat({
-      state,
-      concurrency: { strategy: "queue", ...concurrency },
-    });
-    const gate = createGate();
-    const started = createGate();
-    const handled = vi.fn<(id: string, skipped: string[]) => void>();
-    harness.chat.onNewMention(async (_thread, message, context) => {
-      handled(message.id, ids(context?.skipped ?? []));
-      if (message.id === "m1") {
-        started.open();
-        await gate.opened;
-      }
-    });
-    return { ...harness, table, state, gate, started, handled };
-  }
 
   it("queues behind the held lock, then drains the latest with the earlier ones skipped", async () => {
     const { receive, table, state, gate, started, handled } = await chatWithBlockedFirstMessage({

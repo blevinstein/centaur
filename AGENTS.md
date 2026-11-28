@@ -28,8 +28,11 @@
   peer (e.g. `vite` for vitest), add it to devDependencies explicitly. Yarn Berry has no `--silent`
   flag (or any quiet flag): run plain `yarn lint`, `yarn test` and the like.
 - `yarn lint` (Biome check: lint, format, import order; `yarn format` fixes), `yarn typecheck`,
-  `yarn test` (Vitest, `test/**/*.test.ts`), `yarn build` (tsc to `dist/`).
-- `yarn test` starts `amazon/dynamodb-local` through Docker, or uses `DYNAMODB_ENDPOINT` if set.
+  `yarn test` (Vitest, `test/**/*.test.ts`; `yarn test:unit` runs the `unit` project alone), `yarn build` (tsc to `dist/`).
+- Tests that need DynamoDB Local (`createFreshTable`) are named `*.dynamo.test.ts` and form the `dynamo`
+  project in `vitest.config.ts`; its global setup starts `amazon/dynamodb-local` through Docker, or
+  uses `DYNAMODB_ENDPOINT` if set. Every other test is in the `unit` project and needs no Docker;
+  `createFreshTable` throws outside the `dynamo` project.
 - Python tooling is uv-only: run Python tools with `uvx` or `uv run`; never use pyenv, pip, venv or a
   pinned Python version, and never document manual Python setup. `yarn lint:cfn` (cfn-lint on
   `infra/`) needs `uv` (`brew install uv`).

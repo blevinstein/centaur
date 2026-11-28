@@ -39,7 +39,7 @@ from that.
 | Reliability | minor issues | 1 medium, 6 low, 1 info | 2026-11-26 |
 | Architecture | minor issues | 3 medium, 1 low | 2026-11-26 |
 | Code quality | minor issues | 1 low, 1 info | 2026-11-26 |
-| Testing | minor issues | 3 low, 1 info | 2026-11-26 |
+| Testing | minor issues | 1 low, 1 info | 2026-11-26 |
 | Build & CI | minor issues | 1 medium, 4 low, 1 info | 2026-11-26 |
 | Dependencies | healthy | 3 info | 2026-11-26 |
 | Docs & DX | minor issues | 1 medium, 1 low | 2026-11-26 |
@@ -63,7 +63,7 @@ findings are grouped at the end. Fixed and wontfix findings are listed in each a
 | SEC-008, 009, 011, 012, 015, 020 | low | OIDC trust breadth, first-come `register`, unverified approval summary, symlink writes, install scripts and MCP token scope, name-prefix IAM scoping | S-M | open | fix or decide |
 | REL-013, REL-015..019 | low | Small races, unbounded reads and loops, no alarms | S-M | open | fix |
 | ARCH-008, CODE-009 | low | Bundle check by hand, duplicated shapes and literals, type holes | S | open | fix |
-| TEST-008..010 | low | Scripted chats, Docker for every run, local harnesses | S-M | open | fix |
+| TEST-008 | low | Scripted chats hide real behavior; no real Slack fixture | S-M | open | fix |
 | DOCS-011 | low | `AGENTS.md` repeats rules and is hard to navigate | M | open | fix |
 | CI-005, 006, 011 | low | Rollback zip expiry, no tags, redeploy of older commits | S | open | fix |
 
@@ -861,17 +861,19 @@ The bodies of the largest suites were not read.
 #### TEST-009: Every test run needs Docker
 
 - **Severity / confidence / effort:** low / confirmed / S
-- **Status:** open (first seen 2026-11-26)
-- **Evidence:** `test/global-setup.ts:40-57`
-- **Recommendation:** move the DynamoDB-backed tests into a separate Vitest project.
+- **Status:** fixed (first seen 2026-11-26)
+- **Evidence:** `test/global-setup.ts:40-57` started DynamoDB Local for every run. The DynamoDB-backed
+  tests are now `*.dynamo.test.ts`, a separate `dynamo` Vitest project that owns the global setup;
+  `yarn test:unit` runs the rest without Docker, and `createFreshTable` throws outside the `dynamo`
+  project.
 
 #### TEST-010: Local harnesses in test files
 
 - **Severity / confidence / effort:** low / confirmed / S
-- **Status:** partly fixed (first seen 2026-11-26). `action-fixtures.ts` moved to `test/helpers/`;
-  the `message-handler`, `attachments`, `channel-history`, `cli-access` and `push-direct` harnesses
-  moved into existing helper files. Remaining: `startUpdate` in `telegram-start.test.ts` and
-  `freshState` and the fake-chat wiring in `chat-dynamodb-state.test.ts`.
+- **Status:** fixed (first seen 2026-11-26). `action-fixtures.ts` moved to `test/helpers/`; the
+  `message-handler`, `attachments`, `channel-history`, `cli-access` and `push-direct` harnesses, and
+  `startUpdate` (`telegram-fixtures.ts`) and `freshState` with the blocked-first-message chat
+  (`dynamodb-local.ts`), moved into existing helper files.
 - **Evidence:** `setup`-style harnesses defined in test files.
 
 #### TEST-011: `admin-handlers.test.ts` depends on registration order

@@ -202,7 +202,7 @@ slices.
 
 The shared table keeps the template's schema (`pk`, `sk`, `ttl`, on-demand). The state adapter
 (`@blevinstein/chat-state-dynamodb`, built in `src/lambda/handler.ts` from a `keyPrefix`) puts the
-prefix in the **partition key** (`bot:<bot>:...`, see `test/chat-dynamodb-state.test.ts`). DynamoDB
+prefix in the **partition key** (`bot:<bot>:...`, see `test/chat-dynamodb-state.dynamo.test.ts`). DynamoDB
 cannot query "all partition keys starting with X", so deleting or exporting one tenant from a shared
 table would take a full-table scan.
 
@@ -318,7 +318,7 @@ extends today's rule that the repository comes from the verified claim (`src/lam
 | Webhook forgery or replay of tenant A's request to tenant B's URL | Per-connection secret verified before processing; `botId` selects the connection so A's secret fails on B's path | receiver and `src/lambda/chat.ts` |
 | Confused deputy on dispatch tokens: a tenant causes the service to use a token for a repo it does not control | Dispatch repo is read only from the bot's stored binding, which `register` sets from the OIDC `repository_id`. The installation token is minted for that installation, restricted to that repo, and only if the installation covers it | `src/lambda/github.ts`, a new token minter |
 | Compromise of the central App key writes to every tenant's repos | Key in Secrets Manager (or an imported KMS key *(unverified)*) readable only by a tiny minter function; installation tokens requested with minimal `repositories` and `permissions`; alarm on use outside the minter; evaluate `workflow_dispatch` to drop Contents write | new minter function, infra template |
-| Cross-tenant data via a missing prefix | One key-builder module; tests that run every operation as two tenants and assert disjoint item sets, on the pattern of `test/chat-dynamodb-state.test.ts` (`bot:a:` vs `bot:b:`) | `src/lambda/state.ts`, `src/lambda/handler.ts` |
+| Cross-tenant data via a missing prefix | One key-builder module; tests that run every operation as two tenants and assert disjoint item sets, on the pattern of `test/chat-dynamodb-state.dynamo.test.ts` (`bot:a:` vs `bot:b:`) | `src/lambda/state.ts`, `src/lambda/handler.ts` |
 | Tenant claims another tenant's GitHub owner | Tenant tied to `owner_id` through a verified App installation; org installs need an org owner *(unverified)*; owner rename or deletion does not transfer ownership because IDs are immutable | control plane |
 | Stolen JWT replay | Short expiry, service-specific audience, `repository_id` binding; the JWT only reaches the repo's own workflows | `src/lambda/oidc.ts` |
 | Prompt-injected agent in a tenant repo calls the poster | Same exposure as today, now limited to that repo's bound bots by the mandatory check; the agent action strips the OIDC variables from the agent environment, but the chat tools server keeps them (`src/workflows/turn-state.ts`), so the agent can reach only the chat tool operations | none beyond the mandatory check |

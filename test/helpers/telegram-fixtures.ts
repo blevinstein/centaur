@@ -1,5 +1,19 @@
-import { vi } from "vitest";
-import { GARDEN_BOT } from "./receiver-fixtures.js";
+import { createMemoryState } from "@chat-adapter/state-memory";
+import { expect, vi } from "vitest";
+import { encodeClaim } from "../../src/lambda/admin-claim-record.js";
+import { createReceiver } from "../../src/lambda/receiver.js";
+import { writeRegistryEntry } from "../../src/lambda/registry.js";
+import { ADMIN_ID, ADMIN_PARAMETER, CLAIM_CODE, CLAIM_PARAMETER } from "./access-fixtures.js";
+import {
+  fakeAttachments,
+  fakeDispatcher,
+  fakeLogger,
+  fakeParameterStore,
+  GARDEN_BOT,
+  PARAMETERS,
+  REGISTERED_ENTRY,
+} from "./receiver-fixtures.js";
+import type { strictStates } from "./strict-state.js";
 
 const sentResult = (
   body: { chat_id?: string | number; message_thread_id?: number },
@@ -68,3 +82,33 @@ export const telegramUpdate = (
       },
     }),
   });
+
+/** Delivers one Telegram DM `text` from `userId` through a receiver over in-memory state. */
+export async function startUpdate(
+  userId: string,
+  text: string,
+  { claim, strict }: { claim?: Date | undefined; strict?: ReturnType<typeof strictStates> } = {},
+) {
+  const params = fakeParameterStore({
+    ...PARAMETERS,
+    [ADMIN_PARAMETER]: ADMIN_ID,
+    "/centaur/bots/garden/platforms/telegram/approved-users/1001": "{}",
+    ...(claim ? { [CLAIM_PARAMETER]: encodeClaim("garden", CLAIM_CODE, claim) } : {}),
+  });
+  const dispatcher = fakeDispatcher();
+  const state = strict?.inner("") ?? createMemoryState();
+  await state.connect();
+  await writeRegistryEntry(state, "garden", REGISTERED_ENTRY);
+  const handler = await createReceiver({
+    params,
+    createState: strict?.createState ?? (() => state),
+    attachments: fakeAttachments(),
+    dispatcher,
+    logger: fakeLogger(),
+  });
+  const response = await handler(
+    telegramUpdate({ chatId: Number(userId), chatType: "private", userId: Number(userId), text }),
+  );
+  expect(response.status).toBe(200);
+  return { params, dispatcher };
+}
