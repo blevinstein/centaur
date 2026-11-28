@@ -32,7 +32,13 @@
 - Tests that need DynamoDB Local (`createFreshTable`) are named `*.dynamo.test.ts` and form the `dynamo`
   project in `vitest.config.ts`; its global setup starts `amazon/dynamodb-local` through Docker, or
   uses `DYNAMODB_ENDPOINT` if set. Every other test is in the `unit` project and needs no Docker;
-  `createFreshTable` throws outside the `dynamo` project.
+  `createFreshTable` throws outside the `dynamo` project. To find which tests reach an external
+  service, run the suite with its endpoint variable pointed at a dead port rather than reading
+  imports.
+- Tests of declarative files (workflows, actions, manifests, configs) check properties or
+  correspondences with code, never the file's literals. Harnesses and `setup` functions live in
+  `test/helpers/*-fixtures.ts`, not in test files; look slash handlers up with `slashHandler`
+  (`test/helpers/access-fixtures.ts`), not by call index.
 - Python tooling is uv-only: run Python tools with `uvx` or `uv run`; never use pyenv, pip, venv or a
   pinned Python version, and never document manual Python setup. `yarn lint:cfn` (cfn-lint on
   `infra/`) needs `uv` (`brew install uv`).
@@ -77,7 +83,9 @@
   payload; their strict schemas reject extra keys. Use `createState("")` for cross-bot records.
 - A new field in the agent's structured output goes in `replyFields` and `replyOutput`
   (`src/workflows/prompt.ts`; `replySchema` and the parser in `finish.ts` derive from them), the
-  rename in `extractResult` (`src/workflows/finish.ts`), and `docs/workflows.md`. The PR step in `.github/actions/turn/action.yml` reads the `pr-details` outputs.
+  rename in `extractResult` (`src/workflows/finish.ts`), and `docs/workflows.md`. A JSON Schema
+  handed to the model is emitted from the zod object that parses its output, never hand-written.
+  The PR step in `.github/actions/turn/action.yml` reads the `pr-details` outputs.
   A new CLI step in a composite action also goes in `COMMANDS` in `test/workflow-cli.test.ts`; a step
   that gates "Open pull request" must keep `PULL_REQUEST_FAILED` reading `.outcome == 'failure'`.
 - Agent prompt guidance lives in `src/workflows/instructions/*.md` (copied to `dist/` by
@@ -143,7 +151,25 @@
   (calls reject before `connect()`) use `test/helpers/strict-state.ts`.
 - `StateAdapter` has no atomic increment, so a counter is a read-modify-write on `get`/`set`. Don't build one on `appendToList`: the DynamoDB adapter's `delete()` does not clear list rows and list entry rows carry no TTL.
 - `yarn verify` runs lint, typecheck, build, `bundle:lambda` and test; run it on the rebased tree
-  before a merge.
+  before a merge. It runs Biome with `--write` over the whole repo and only warns on unused imports,
+  so remove those by hand after moving a schema, and run `yarn typecheck` after a bulk move.
+- Read workflow environment through `src/workflows/env.ts` (`requireEnv`, `positiveIntEnv`,
+  `requirePositiveIntEnv`, `githubServerUrl`), never an inline `Number(process.env.X)`. Workflow
+  commands go through the helpers in `src/workflows/github-output.ts` (`warning`, `maskValue`), and
+  shared defaults such as `DEFAULT_PR_TITLE` are defined once.
+- Nested `strictObject` config sections use `.prefault({})`, not `.default({...})`: `.default`
+  returns its value without parsing it, so the inner defaults would be written twice.
+- Under `exactOptionalPropertyTypes`, build a dispatch payload as a literal with `satisfies`, not
+  with an annotated return type (a zod `z.input` type is not assignable to the index-signature
+  `ClientPayload`).
+- A read-check-write across two actors stores its own write before it reads the other's (`applyMcp`
+  re-reads the request after storing the decision; `updatePending` marks even a claimed request),
+  because the state adapter has no compare-and-set beyond `setIfNotExists`. Test it by pausing both
+  sides with deferred gates (`suspendDuringDecision`, `test/helpers/mcp-approvals-fixtures.ts`).
+- A check added to `scripts/deploy.sh` is tested against the CD job's tree (an untracked
+  `lambda.zip`, an ignored parameters file) in a throwaway `git clone` with a stub `aws` on `PATH`,
+  not only against a clean local tree; the script refuses modified tracked files and tags the stack
+  `GitCommit`.
 - `register` parses only `bot` and `platforms` of a consumer's config in the Lambda
   (`registerConfigSchema`, `src/config/schema.ts`) and ignores every other key; the runner validates
   the full config. A new top-level or prompt key therefore needs no deploy first. A new or renamed
@@ -165,7 +191,7 @@
   `posterResultSchemas` (`src/poster-contract.ts`), which `PosterClient.call` in
   `src/workflows/aws.ts` validates against and takes its result type from; also the `docs/poster.md`
   table and `POSTER_RESULTS` in `test/helpers/workflow-fixtures.ts`, whose empty results the fake
-  poster answers with.
+  poster answers with (never `{}`: every result is validated).
 - The stored-history window comes from the `HistoryMaxMessages` and `HistoryTtlDays` stack
   parameters (`HISTORY_MAX_MESSAGES`, `HISTORY_TTL_DAYS`, read in `src/lambda/history-window.ts`,
   which holds the default and limit constants); `test/infra.test.ts` checks the defaults and limits
@@ -239,7 +265,10 @@
   on several platforms); it takes the bot name alone, as `openBotState` in `mcp-approvals` does.
 - `isPinned(command, args)` (`src/config/mcp-policy.ts`) is the only place the launched package is decided,
   from per-command flag tables (`UVX_FLAGS`, `NPX_FLAGS`) that fail closed; a new launcher or flag goes in
-  a table with a test case.
+  a table with a test case. `describeServer` also sets `pinned` false for a stdio server whose `env`
+  names a variable in `RESOLUTION_ENV_KEYS` (same file; exact names, case-insensitive); a new
+  resolution or loader variable goes there with a test row. `envKeys` (names only) is the Cedar hook
+  for stricter operator rules.
 - Agent skills come from `skills/centaur-*` (`CENTAUR_SKILLS_DIR`, set on the turn action's `prepare`
   step) and from the trusted checkout's `.claude/skills`, never the pull request branch; both are
   copied by `installSkills` (`src/workflows/skills.ts`) into `$HOME/.claude/skills`, and consumer
