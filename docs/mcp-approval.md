@@ -217,6 +217,9 @@ validated config (secret names, never values) and only length-limited by the Lam
 is part of the key, so a summary cannot approve a different definition than the one the runner starts,
 and the runner re-derives it every turn.
 
+The DM shows the server name and fingerprint first; the summary follows on a line labeled unverified,
+because only the fingerprint is computed by the bot.
+
 | Where | Key | Content |
 |---|---|---|
 | SSM | `bots/<bot>/mcp-approvals/<name>/<fingerprint>` | JSON: time, approver user ID. Presence means approved. Listable and revocable from the [CLI](cli.md). |

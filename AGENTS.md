@@ -169,6 +169,10 @@
   re-reads the request after storing the decision; `updatePending` marks even a claimed request),
   because the state adapter has no compare-and-set beyond `setIfNotExists`. Test it by pausing both
   sides with deferred gates (`suspendDuringDecision`, `test/helpers/mcp-approvals-fixtures.ts`).
+  A read-then-delete on a shared key (replacing a stale slot) takes a short-lived `setIfNotExists`
+  lock and re-checks the state while holding it (`lockReclaim`, `src/lambda/access-request-store.ts`);
+  a caller that loses the lock backs off instead of waiting. Test it by holding both verdicts until
+  both callers have read (`holdStaleVerdicts`, `test/helpers/access-fixtures.ts`).
 - A check added to `scripts/deploy.sh` is tested against the CD job's tree (an untracked
   `lambda.zip`, an ignored parameters file) in a throwaway `git clone` with a stub `aws` on `PATH`,
   not only against a clean local tree; the script refuses modified tracked files and tags the stack
@@ -260,6 +264,10 @@
   stay optional so existing finish tests keep passing.
 - MCP approval status is shown as a reaction (`src/lambda/approval-reactions.ts`), one table per platform;
   a new platform adds its three emoji there.
+- Text a repository supplies (the MCP approval `summary`) reaches an approver only after the facts the
+  bot computed, on one line labeled as written by the repository and unverified
+  (`src/lambda/access-requests.ts`). A new field in an approval DM that comes from the runner or the
+  repository goes on such a line, never above the server and fingerprint.
 - A dispatch path gets its dispatcher from `createBotChat` or `createBotDispatcher` (`src/lambda/chat.ts`), which wrap it with `withFailureNotice` so a failed dispatch DMs the admin; never build a `RepositoryDispatcher` elsewhere.
   Its minimum interval is the `DispatchFailureNoticeMinutes` stack parameter
   (`DISPATCH_FAILURE_NOTICE_MINUTES`, read in `src/lambda/dispatch-failure-notice.ts`; `0` turns it off),
