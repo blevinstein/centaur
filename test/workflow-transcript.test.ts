@@ -151,9 +151,9 @@ describe("buildPrompt", () => {
     expect(replySchema(schemaOptions())).toMatchObject({ required: ["reply"] });
     expect(replySchema(schemaOptions()).properties).not.toHaveProperty("ignore");
     expect(replySchema(schemaOptions({ canStaySilent: true }))).toMatchObject({
-      required: [],
       properties: { ignore: { type: "boolean" } },
     });
+    expect(replySchema(schemaOptions({ canStaySilent: true }))).not.toHaveProperty("required");
   });
 
   it("lists loaded images by path and the others as not loaded", () => {

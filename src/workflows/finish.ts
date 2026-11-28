@@ -1,16 +1,13 @@
 import { readFile } from "node:fs/promises";
 import { z } from "zod";
-import {
-  MCP_APPROVAL_SERVERS_MAX,
-  OUTBOUND_FILES_MAX,
-  type OutboundFile,
-} from "../poster-contract.js";
+import type { OutboundFile } from "../poster-contract.js";
 import { threadKey } from "../thread-key.js";
 import type { PosterClient, ThreadStore } from "./aws.js";
 import { cleanBody, cleanTitle } from "./clean-text.js";
 import { approvalsRequest } from "./mcp-approval.js";
 import { readOutboundFiles } from "./outbound-files.js";
 import { dispatchPayload, type StartTarget, type TurnState } from "./prepare.js";
+import { replyFields } from "./prompt.js";
 import { pullRequestDetails } from "./pull-request.js";
 import type { PullRequestWriter } from "./pull-request-comments.js";
 import { clearReactions } from "./reactions.js";
@@ -25,26 +22,30 @@ const NO_REPLY = "the agent produced no structured reply";
 export const waitingReply = (servers: string[]) =>
   `Waiting for the admin to approve ${servers.join(", ")}, then I'll carry on.`;
 
+const agentReply = z
+  .object(replyFields({ mode: "reply" }))
+  .partial()
+  .refine((output) => {
+    const replied = output.reply !== undefined;
+    const ignored = output.ignore === true;
+    return replied !== ignored || (!replied && !ignored && !!output.suspend_for?.length);
+  })
+  .transform((output) => ({
+    reply: output.reply,
+    ignore: output.ignore === true,
+    title: output.new_thread_title,
+    prTitle: output.pr_title,
+    prBody: output.pr_body,
+    prAction: output.pr_action,
+    existingPr: output.existing_pr_number,
+    suspendFor: output.suspend_for,
+    files: output.files,
+  }));
+
 const resultMessage = z.object({
   type: z.literal("result"),
   session_id: z.string().optional(),
-  structured_output: z
-    .object({
-      reply: z.string().min(1).optional(),
-      ignore: z.boolean().optional(),
-      new_thread_title: z.string().min(1).optional(),
-      pr_title: z.string().optional(),
-      pr_body: z.string().optional(),
-      pr_action: z.enum(["update", "new"]).optional(),
-      existing_pr_number: z.number().int().positive().optional(),
-      suspend_for: z.array(z.string()).max(MCP_APPROVAL_SERVERS_MAX).optional(),
-      files: z.array(z.string().min(1)).max(OUTBOUND_FILES_MAX).optional(),
-    })
-    .refine((output) => {
-      const replied = output.reply !== undefined;
-      const ignored = output.ignore === true;
-      return replied !== ignored || (!replied && !ignored && !!output.suspend_for?.length);
-    }),
+  structured_output: agentReply,
 });
 
 export function extractResult(executionFileText: string) {
@@ -52,18 +53,7 @@ export function extractResult(executionFileText: string) {
   const last = entries.findLast((entry) => entry.type === "result");
   const parsed = resultMessage.safeParse(last);
   if (!parsed.success) throw new Error(NO_REPLY);
-  return {
-    reply: parsed.data.structured_output.reply,
-    ignore: parsed.data.structured_output.ignore === true,
-    title: parsed.data.structured_output.new_thread_title,
-    prTitle: parsed.data.structured_output.pr_title,
-    prBody: parsed.data.structured_output.pr_body,
-    prAction: parsed.data.structured_output.pr_action,
-    existingPr: parsed.data.structured_output.existing_pr_number,
-    suspendFor: parsed.data.structured_output.suspend_for,
-    files: parsed.data.structured_output.files,
-    sessionId: parsed.data.session_id,
-  };
+  return { ...parsed.data.structured_output, sessionId: parsed.data.session_id };
 }
 
 const assistantMessage = z.object({

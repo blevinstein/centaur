@@ -1,3 +1,4 @@
+import { z } from "zod";
 import type { CentaurConfig, Platform } from "../config/index.js";
 import {
   type ChatMessage,
@@ -245,7 +246,64 @@ export interface ReplySchemaOptions {
   outboundFiles?: boolean | undefined;
 }
 
-export const replySchema = ({
+/** Every field the agent may return; `reply` is the only required one. */
+export const replyFields = ({
+  mode,
+  executionMode = "pull_request",
+  suspendable = [],
+}: Pick<ReplySchemaOptions, "mode" | "executionMode" | "suspendable">) => ({
+  reply: z
+    .string()
+    .min(1)
+    .describe(
+      mode === "comment"
+        ? "The comment posted on the pull request (Markdown)."
+        : "The message posted to the chat (plain text).",
+    ),
+  new_thread_title: z
+    .string()
+    .min(1)
+    .optional()
+    .describe("A title for the new thread. Set it only when this reply starts a new thread."),
+  pr_title: z.string().optional().describe(EXECUTION_TEXT[executionMode].prTitle),
+  pr_body: z.string().optional().describe(EXECUTION_TEXT[executionMode].prBody),
+  ignore: z
+    .boolean()
+    .optional()
+    .describe("True to stay silent: nothing is posted. Omit reply when it is true."),
+  pr_action: z
+    .enum(["update", "new"])
+    .optional()
+    .describe(
+      "update (the default) pushes your commits to this pull request; new opens a separate pull request for them and needs pr_title and pr_body.",
+    ),
+  existing_pr_number: z
+    .number()
+    .int()
+    .min(1)
+    .optional()
+    .describe(
+      "Number of an open pull request listed in the prompt to land your changes on instead of the one this thread is on. Omit it to keep the default.",
+    ),
+  files: z
+    .array(z.string().min(1))
+    .max(OUTBOUND_FILES_MAX)
+    .optional()
+    .describe(
+      `Paths of files in your working tree (relative to it) to attach to the reply, such as images you generated. At most ${OUTBOUND_FILES_MAX} files, ${OUTBOUND_FILE_BYTES / MIB} MiB each and ${OUTBOUND_TOTAL_BYTES / MIB} MiB in total; hidden files and directories and anything outside the working tree are dropped.`,
+    ),
+  suspend_for: z
+    .array(suspendable.length > 0 ? z.enum(suspendable as [string, ...string[]]) : z.string())
+    .max(MCP_APPROVAL_SERVERS_MAX)
+    .meta({ uniqueItems: true })
+    .optional()
+    .describe(
+      "The pending MCP servers you cannot finish without; the thread resumes after the admin decides.",
+    ),
+});
+
+/** The structured output a turn may return: only the fields this turn's options offer. */
+export const replyOutput = ({
   canStaySilent,
   mode,
   allowNewPr,
@@ -253,82 +311,28 @@ export const replySchema = ({
   executionMode = "pull_request",
   suspendable = [],
   outboundFiles = false,
-}: ReplySchemaOptions) => ({
-  type: "object",
-  properties: {
-    reply: {
-      type: "string",
-      minLength: 1,
-      description:
-        mode === "comment"
-          ? "The comment posted on the pull request (Markdown)."
-          : "The message posted to the chat (plain text).",
-    },
-    new_thread_title: {
-      type: "string",
-      description: "A title for the new thread. Set it only when this reply starts a new thread.",
-    },
-    pr_title: {
-      type: "string",
-      description: EXECUTION_TEXT[executionMode].prTitle,
-    },
-    pr_body: {
-      type: "string",
-      description: EXECUTION_TEXT[executionMode].prBody,
-    },
-    ...(canStaySilent
-      ? {
-          ignore: {
-            type: "boolean",
-            description: "True to stay silent: nothing is posted. Omit reply when it is true.",
-          },
-        }
-      : {}),
-    ...(mode === "comment" && allowNewPr
-      ? {
-          pr_action: {
-            enum: ["update", "new"],
-            description:
-              "update (the default) pushes your commits to this pull request; new opens a separate pull request for them and needs pr_title and pr_body.",
-          },
-        }
-      : {}),
+}: ReplySchemaOptions) => {
+  const fields = replyFields({ mode, executionMode, suspendable });
+  return z.strictObject({
+    reply: canStaySilent ? fields.reply.optional() : fields.reply,
+    new_thread_title: fields.new_thread_title,
+    pr_title: fields.pr_title,
+    pr_body: fields.pr_body,
+    ...(canStaySilent ? { ignore: fields.ignore } : {}),
+    ...(mode === "comment" && allowNewPr ? { pr_action: fields.pr_action } : {}),
     ...(mode !== "comment" && allowExisting && executionMode === "pull_request"
-      ? {
-          existing_pr_number: {
-            type: "integer",
-            minimum: 1,
-            description:
-              "Number of an open pull request listed in the prompt to land your changes on instead of the one this thread is on. Omit it to keep the default.",
-          },
-        }
+      ? { existing_pr_number: fields.existing_pr_number }
       : {}),
-    ...(outboundFiles && mode === "reply"
-      ? {
-          files: {
-            type: "array",
-            items: { type: "string", minLength: 1 },
-            maxItems: OUTBOUND_FILES_MAX,
-            description: `Paths of files in your working tree (relative to it) to attach to the reply, such as images you generated. At most ${OUTBOUND_FILES_MAX} files, ${OUTBOUND_FILE_BYTES / MIB} MiB each and ${OUTBOUND_TOTAL_BYTES / MIB} MiB in total; hidden files and directories and anything outside the working tree are dropped.`,
-          },
-        }
-      : {}),
-    ...(suspendable.length > 0
-      ? {
-          suspend_for: {
-            type: "array",
-            items: { enum: suspendable },
-            description:
-              "The pending MCP servers you cannot finish without; the thread resumes after the admin decides.",
-            uniqueItems: true,
-            maxItems: MCP_APPROVAL_SERVERS_MAX,
-          },
-        }
-      : {}),
-  },
-  required: canStaySilent ? [] : ["reply"],
-  additionalProperties: false,
-});
+    ...(outboundFiles && mode === "reply" ? { files: fields.files } : {}),
+    ...(suspendable.length > 0 ? { suspend_for: fields.suspend_for } : {}),
+  });
+};
+
+/** The JSON Schema handed to the agent's `--json-schema` flag. */
+export const replySchema = (options: ReplySchemaOptions) => {
+  const { $schema: _draft, ...schema } = z.toJSONSchema(replyOutput(options));
+  return schema as typeof schema & { properties: Record<string, object> };
+};
 
 const SUSPEND_CONTRACT = `If you cannot complete the request without one of these servers, return "suspend_for" with the server name(s) and a "reply" saying plainly what you are waiting for and that you will continue once the admin decides, instead of working around the absence.`;
 

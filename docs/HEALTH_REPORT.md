@@ -37,7 +37,7 @@ from that.
 | --- | --- | --- | --- |
 | Security | needs attention | 1 high, 3 medium, 6 low, 1 info | 2026-11-26 |
 | Reliability | minor issues | 1 medium, 11 low, 1 info | 2026-11-26 |
-| Architecture | minor issues | 4 medium, 1 low | 2026-11-26 |
+| Architecture | minor issues | 3 medium, 1 low | 2026-11-26 |
 | Code quality | minor issues | 9 low, 1 info | 2026-11-26 |
 | Testing | minor issues | 4 low, 1 info | 2026-11-26 |
 | Build & CI | minor issues | 1 medium, 7 low, 1 info | 2026-11-26 |
@@ -59,7 +59,6 @@ findings are grouped at the end. Fixed and wontfix findings are listed in each a
 | SEC-019 | medium | Tool-gate policy, hook settings and entry script are agent-writable (suspicion) | S | open | investigate |
 | DOCS-004 | medium | `TODO.md` and Beads both claim to be the tracker | M | open | decide |
 | ARCH-002 | medium | Poster results are untyped on the runner | M | open | fix |
-| ARCH-003 | medium | Structured-output contract is defined in three places | M | open | fix |
 | ARCH-004 | medium | Two `ParameterStore` implementations | M | open | decide |
 | ARCH-005 | medium | Three hand-rolled GitHub REST clients | M | open | decide |
 | SEC-008, 009, 011, 012, 015, 020 | low | OIDC trust breadth, first-come `register`, unverified approval summary, symlink writes, install scripts and MCP token scope, name-prefix IAM scoping | S-M | open | fix or decide |
@@ -593,7 +592,7 @@ runner or the MCP code. Contracts between the Lambda and the runner are defined 
 - **CLI and MCP:** parts of `src/cli` and `src/mcp`.
 - **Scans:** import graph, casts, duplicated literals.
 
-Most `AGENTS.md` "update N places" rules can be traced to ARCH-002, 003, 004 and 007 (ARCH-006 is fixed).
+Most `AGENTS.md` "update N places" rules can be traced to ARCH-002, 004 and 007 (ARCH-003 and ARCH-006 are fixed).
 
 #### ARCH-001: Runner imports Lambda runtime modules for constants
 
@@ -620,12 +619,10 @@ Most `AGENTS.md` "update N places" rules can be traced to ARCH-002, 003, 004 and
 #### ARCH-003: Structured-output contract is defined in three places
 
 - **Severity / confidence / effort:** medium / confirmed / M
-- **Status:** open (first seen 2026-11-26)
-- **Evidence:**
-  - `src/workflows/prompt.ts:205-277` (hand-written JSON Schema)
-  - `src/workflows/finish.ts:23-42` (zod schema)
-  - `src/workflows/finish.ts:49-59` (field-by-field rename)
-- **Recommendation:** use one zod object and emit the JSON Schema with `z.toJSONSchema`.
+- **Status:** fixed (first seen 2026-11-26)
+- **Evidence:** `replyFields` in `src/workflows/prompt.ts` defines each field once; `replyOutput`
+  picks the fields a turn offers, `replySchema` emits the JSON Schema with `z.toJSONSchema`, and
+  `finish.ts` parses with the same fields and renames them in one transform.
 
 #### ARCH-004: Two `ParameterStore` implementations
 

@@ -72,9 +72,9 @@
   decides its own gate there.
 - Poster operations that act for a repository take it from the verified OIDC claim, never the
   payload; their strict schemas reject extra keys. Use `createState("")` for cross-bot records.
-- A new field in the agent's structured output goes in three places: `replySchema`
-  (`src/workflows/prompt.ts`), `resultMessage` and `extractResult` (`src/workflows/finish.ts`), and
-  `docs/workflows.md`. The PR step in `.github/actions/turn/action.yml` reads the `pr-details` outputs.
+- A new field in the agent's structured output goes in `replyFields` and `replyOutput`
+  (`src/workflows/prompt.ts`; `replySchema` and the parser in `finish.ts` derive from them), the
+  rename in `extractResult` (`src/workflows/finish.ts`), and `docs/workflows.md`. The PR step in `.github/actions/turn/action.yml` reads the `pr-details` outputs.
   A new CLI step in a composite action also goes in `COMMANDS` in `test/workflow-cli.test.ts`; a step
   that gates "Open pull request" must keep `PULL_REQUEST_FAILED` reading `.outcome == 'failure'`.
 - Agent prompt guidance lives in `src/workflows/instructions/*.md` (copied to `dist/` by
