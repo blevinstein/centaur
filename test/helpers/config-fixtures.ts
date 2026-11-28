@@ -274,6 +274,9 @@ export const invalidConfigs: [name: string, text: string, path: string, message:
     ],
     ["zero max_calls", "max_calls: 0", "image_generation.max_calls"],
     ["excessive max_images", "max_images: 33", "image_generation.max_images"],
+    ["zero max_cost_usd", "max_cost_usd: 0", "image_generation.max_cost_usd"],
+    ["negative max_cost_usd", "max_cost_usd: -1", "image_generation.max_cost_usd"],
+    ["excessive max_cost_usd", "max_cost_usd: 1000000", "image_generation.max_cost_usd"],
     ["an unknown key", "other: 1", "image_generation"],
   ].map(
     ([name, field, path]) =>

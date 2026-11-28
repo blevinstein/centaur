@@ -21,6 +21,6 @@ costs money and a turn has a call and an image budget.
   smaller `size`.
 - `centaur-images/` is never committed. To put an image in a pull request, copy it to a tracked
   path first.
-- When the result says the budget is used up, the key was rejected, credits ran out or the request
+- When the result says the budget or the cost cap is used up, the key was rejected, credits ran out or the request
   was rate limited, stop and tell the user. A timeout or provider error may be retried once.
 - Not every model supports every option or `edit_image`; a rejected request says so.

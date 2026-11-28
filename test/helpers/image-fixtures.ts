@@ -25,6 +25,11 @@ export const imageResponse = (
   usage: { cost },
 });
 
+export const imageResponseWithoutCost = () => {
+  const { usage: _usage, ...rest } = imageResponse();
+  return rest;
+};
+
 export const jsonResponse = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 

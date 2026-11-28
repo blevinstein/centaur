@@ -11,6 +11,7 @@ import {
   fakeFetch,
   hangUntilAborted,
   imageResponse,
+  imageResponseWithoutCost,
   jsonResponse,
   PNG,
 } from "./helpers/image-fixtures.js";
@@ -82,6 +83,77 @@ describe("generate_image", () => {
     expect(third).toMatchObject({ isError: true });
     expect(third.text).toContain("Do not retry");
     expect(requests).toHaveLength(2);
+  });
+
+  it("refuses further calls once the reported cost has reached the cap, even if the last call overshot it", async () => {
+    const { call, requests } = await setup(
+      [jsonResponse(imageResponse([{}], 0.03)), jsonResponse(imageResponse([{}], 0.5))],
+      {},
+      { maxCostUsd: 0.5, maxCalls: 10 },
+    );
+
+    const first = await call("generate_image", { prompt: "a" });
+    const second = await call("generate_image", { prompt: "b" });
+    const third = await call("generate_image", { prompt: "c" });
+
+    expect(first.text).toContain("spent this turn: $0.03 of $0.5");
+    expect(second.isError).toBe(false);
+    expect(third).toMatchObject({ isError: true });
+    expect(third.text).toContain("Stop generating images");
+    expect(requests).toHaveLength(2);
+  });
+
+  it("applies the cost cap to edit_image as well", async () => {
+    const { call, requests } = await setup(
+      [jsonResponse(imageResponse([{}], 1))],
+      {
+        "in.png": "pixels",
+      },
+      { maxCostUsd: 1 },
+    );
+
+    await call("generate_image", { prompt: "a" });
+    const edit = await call("edit_image", { prompt: "b", inputs: ["in.png"] });
+
+    expect(edit).toMatchObject({ isError: true });
+    expect(requests).toHaveLength(1);
+  });
+
+  it("does not track cost when no cap is set", async () => {
+    const { call, requests } = await setup(
+      [jsonResponse(imageResponse([{}], 1000)), jsonResponse(imageResponseWithoutCost())],
+      {},
+      { maxCalls: 10 },
+    );
+
+    const results = [await call("generate_image", { prompt: "a" })];
+    results.push(await call("generate_image", { prompt: "b" }));
+    results.push(await call("generate_image", { prompt: "c" }));
+
+    expect(results.map((r) => r.isError)).toEqual([false, false, false]);
+    expect(results.every((r) => !r.text.includes("spent this turn"))).toBe(true);
+    expect(requests).toHaveLength(3);
+  });
+
+  it("stops when a capped call reports no cost, since the cap cannot be enforced", async () => {
+    const { call, requests } = await setup(
+      [jsonResponse(imageResponseWithoutCost())],
+      {},
+      {
+        maxCostUsd: 5,
+        maxCalls: 10,
+      },
+    );
+
+    const first = await call("generate_image", { prompt: "a" });
+    const second = await call("generate_image", { prompt: "b" });
+
+    expect(first.isError).toBe(false);
+    expect(first.text).toContain("cost not reported");
+    expect(second).toMatchObject({ isError: true });
+    expect(second.text).toContain("did not report its cost");
+    expect(second.text).toContain("Stop generating images");
+    expect(requests).toHaveLength(1);
   });
 
   it("requests no more images than the turn has left", async () => {

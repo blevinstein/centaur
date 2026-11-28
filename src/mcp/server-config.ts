@@ -24,4 +24,5 @@ export const IMAGE_SERVER_ENV = {
   allowedModels: "CENTAUR_IMAGE_ALLOWED_MODELS",
   maxCalls: "CENTAUR_IMAGE_MAX_CALLS",
   maxImages: "CENTAUR_IMAGE_MAX_IMAGES",
+  maxCostUsd: "CENTAUR_IMAGE_MAX_COST_USD",
 } as const;

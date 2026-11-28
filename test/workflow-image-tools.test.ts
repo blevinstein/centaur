@@ -46,6 +46,20 @@ describe("prepare with image generation", () => {
     expect(out.image_generation).toBe(true);
   });
 
+  it("passes the cost cap to the server only when configured", async () => {
+    const { deps, root } = await setup(
+      [message("1", "hi")],
+      configText(IMAGE_CONFIG.replace("max_calls: 2", "max_calls: 2, max_cost_usd: 1.5")),
+    );
+
+    await prepare(deps({ env: KEY }));
+
+    const written = await readFile(join(root, MCP_CONFIG_FILE), "utf8");
+    expect(JSON.parse(written).mcpServers["centaur-images"].env).toMatchObject({
+      [IMAGE_SERVER_ENV.maxCostUsd]: "1.5",
+    });
+  });
+
   it("rejects a config that names another secret as the image key", async () => {
     const config = configText(`${IMAGE_CONFIG.slice(0, -1)}, api_key_secret: ANTHROPIC_API_KEY}`);
     const { deps } = await setup([message("1", "hi")], config);

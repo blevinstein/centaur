@@ -15,6 +15,7 @@ image_generation:
   allowed_models: [openai/gpt-image-2, bytedance-seed/seedream-4.5]   # default: just `model`
   max_calls: 5                     # API calls per turn (1 to 20)
   max_images: 8                    # images per turn (1 to 32)
+  max_cost_usd: 1.5                # optional; reported cost per turn in USD (above 0, up to 100)
 ```
 
 | Key | Default | Meaning |
@@ -24,6 +25,16 @@ image_generation:
 | `allowed_models` | `[model]` | A call naming another model is refused before any request. Must include `model`. |
 | `max_calls` | `5` | Calls that reach the API in one turn; the counter lives in the server process. |
 | `max_images` | `8` | Images saved in one turn; `n` is reduced to what is left. |
+| `max_cost_usd` | none | Optional cap on the summed `usage.cost` OpenRouter reports in one turn; unset means only `max_calls` and `max_images` bound a turn. |
+
+`max_cost_usd` is a soft cap. The server keeps a per-turn running total in memory, refuses a call
+once the total has reached the cap ("stop generating images", a tool error) and adds each call's
+reported cost afterwards. The cost is known only after a call, so the call that crosses the cap
+completes and can overshoot it by up to one call's cost; `n`, `max_images` and `max_calls` remain
+the brakes before a call. Failed calls report no cost and add nothing. When a call under a cap
+reports no `usage.cost` (or a negative or non-numeric one), the total can no longer be trusted, so
+the server refuses every later call that turn rather than guess a price. Without a cap, a missing
+cost changes nothing. The result of each capped call shows the total so far.
 
 The key reaches the server through the `turn` action's `openrouter_api_key` input, which every
 consumer workflow already passes (`openrouter_api_key: ${{ secrets.OPENROUTER_API_KEY }}`), so no
@@ -38,7 +49,7 @@ different secret to openrouter.ai.
 
 The key is in the agent's process environment, so an allowed `Bash` tool can read it. Keep `Bash`
 out of `allowed_tools` for a bot with image generation, and cap spend on the OpenRouter key itself;
-`max_calls` and `max_images` only bound one turn.
+`max_calls`, `max_images` and `max_cost_usd` only bound one turn.
 
 `centaur-images` is built in like `centaur-chat`: it is not an `mcp_servers` entry, so it does not
 go through the approval flow, a configured `mcp_servers.centaur-images` is rejected, and the repo's

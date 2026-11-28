@@ -131,6 +131,15 @@ describe("parseCentaurConfig", () => {
     });
   });
 
+  it("parses a fractional image cost cap and leaves it unset by default", () => {
+    expect(parseCentaurConfig(withExtra("image_generation: {max_cost_usd: 0.25}"))).toMatchObject({
+      ok: true,
+      config: { image_generation: { max_cost_usd: 0.25 } },
+    });
+    const unset = parseCentaurConfig(withExtra("image_generation: {}"));
+    expect(unset.ok && unset.config.image_generation.max_cost_usd).toBeUndefined();
+  });
+
   it("parses the outbound attachments opt-in and rejects unknown keys", () => {
     expect(parseCentaurConfig(withExtra("attachments: {outbound: true}"))).toMatchObject({
       ok: true,

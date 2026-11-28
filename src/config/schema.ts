@@ -30,6 +30,7 @@ const DEFAULT_CHAT_TOOLS = {
 } as const;
 export const IMAGE_MAX_CALLS_LIMIT = 20;
 export const IMAGE_MAX_IMAGES_LIMIT = 32;
+export const IMAGE_MAX_COST_LIMIT_USD = 100;
 export const EFFORT_LEVELS = ["low", "medium", "high", "xhigh", "max"] as const;
 export const RESPOND_TO = ["mention", "all"] as const;
 export const BOT_MESSAGES = ["ignore", "mention"] as const;
@@ -255,6 +256,7 @@ export const centaurConfigSchema = z
         allowed_models: z.array(modelId).min(1).optional(),
         max_calls: z.number().int().min(1).max(IMAGE_MAX_CALLS_LIMIT).default(5),
         max_images: z.number().int().min(1).max(IMAGE_MAX_IMAGES_LIMIT).default(8),
+        max_cost_usd: z.number().positive().max(IMAGE_MAX_COST_LIMIT_USD).optional(),
       })
       .prefault({}),
     repository_instructions: z

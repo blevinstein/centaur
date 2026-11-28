@@ -24,7 +24,7 @@ export interface GeneratedImage {
 
 const responseSchema = z.object({
   data: z.array(z.object({ b64_json: z.string().min(1), media_type: z.string().optional() })),
-  usage: z.object({ cost: z.number().optional() }).optional(),
+  usage: z.object({ cost: z.number().nonnegative().optional().catch(undefined) }).optional(),
 });
 
 const errorSchema = z.object({ error: z.object({ message: z.string().optional() }) });

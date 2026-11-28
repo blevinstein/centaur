@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { githubServerUrl, positiveIntEnv, requirePositiveIntEnv } from "../src/workflows/env.js";
+import {
+  githubServerUrl,
+  optionalPositiveNumberEnv,
+  positiveIntEnv,
+  requirePositiveIntEnv,
+} from "../src/workflows/env.js";
 import { SafeError } from "../src/workflows/safe-error.js";
 
 describe("positiveIntEnv", () => {
@@ -27,6 +32,23 @@ describe("requirePositiveIntEnv", () => {
     const read = () => requirePositiveIntEnv("N", { N: value });
     expect(read).toThrow(SafeError);
     expect(read).toThrow("N is not a positive integer");
+  });
+});
+
+describe("optionalPositiveNumberEnv", () => {
+  it.each([
+    ["2.5", 2.5],
+    ["10", 10],
+    [undefined, undefined],
+    ["", undefined],
+  ])("reads %j", (value, expected) => {
+    expect(optionalPositiveNumberEnv("N", { N: value })).toBe(expected);
+  });
+
+  it.each(["0", "-1", "abc", "NaN", "Infinity"])("rejects %j with a SafeError", (value) => {
+    const read = () => optionalPositiveNumberEnv("N", { N: value });
+    expect(read).toThrow(SafeError);
+    expect(read).toThrow("N is not a positive number");
   });
 });
 

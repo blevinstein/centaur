@@ -109,7 +109,7 @@ export const IMAGE_SERVER_ENTRY = fileURLToPath(
 
 /** The key is passed as a `${NAME}` reference to the fixed secret, so the file holds no value. */
 export function buildImageServerConfig(imageGeneration: ImageGenerationConfig, workspace: string) {
-  const { model, allowed_models, max_calls, max_images } = imageGeneration;
+  const { model, allowed_models, max_calls, max_images, max_cost_usd } = imageGeneration;
   return {
     type: "stdio",
     command: "node",
@@ -121,6 +121,7 @@ export function buildImageServerConfig(imageGeneration: ImageGenerationConfig, w
       [IMAGE_SERVER_ENV.allowedModels]: (allowed_models ?? [model]).join(","),
       [IMAGE_SERVER_ENV.maxCalls]: String(max_calls),
       [IMAGE_SERVER_ENV.maxImages]: String(max_images),
+      ...(max_cost_usd !== undefined && { [IMAGE_SERVER_ENV.maxCostUsd]: String(max_cost_usd) }),
     },
   };
 }

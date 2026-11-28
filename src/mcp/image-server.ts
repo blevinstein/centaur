@@ -34,6 +34,8 @@ export interface ImageServerDeps {
   allowedModels: string[];
   maxCalls: number;
   maxImages: number;
+  /** Cap on the summed reported cost; checked before each call, so one call can overshoot it. */
+  maxCostUsd?: number | undefined;
   fetch?: typeof fetch;
   timeoutMs?: number;
 }
@@ -71,6 +73,8 @@ export function createImageServer(deps: ImageServerDeps) {
   const outputDir = join(deps.workspace, IMAGE_OUTPUT_DIR);
   let calls = 0;
   let images = 0;
+  let spent = 0;
+  let costUnknown = false;
 
   const toDataUrl = async (name: string) => {
     const type = INPUT_TYPES[extname(name).slice(1).toLowerCase()];
@@ -115,6 +119,14 @@ export function createImageServer(deps: ImageServerDeps) {
           true,
         );
       }
+      if (deps.maxCostUsd !== undefined && (spent >= deps.maxCostUsd || costUnknown)) {
+        return text(
+          costUnknown
+            ? `A previous image call did not report its cost, so the $${deps.maxCostUsd} cost cap for this turn cannot be enforced. Stop generating images and tell the user. Do not retry.`
+            : `The $${deps.maxCostUsd} image cost cap for this turn is reached ($${spent} spent). Stop generating images and tell the user. Do not retry.`,
+          true,
+        );
+      }
       const references = inputs && (await Promise.all(inputs.map(toDataUrl)));
       calls += 1;
       const n = Math.min(args.n ?? 1, deps.maxImages - images);
@@ -129,8 +141,16 @@ export function createImageServer(deps: ImageServerDeps) {
       await mkdir(outputDir, { recursive: true });
       const lines: string[] = [];
       for (const image of result.images.slice(0, n)) lines.push(await save(image));
+      if (result.cost === undefined) costUnknown = true;
+      else spent += result.cost;
       const cost = result.cost === undefined ? "" : `\ncost: $${result.cost}`;
-      return text(`Results:\n${lines.join("\n")}${cost}`);
+      const note =
+        deps.maxCostUsd === undefined
+          ? ""
+          : result.cost === undefined
+            ? "\ncost not reported: the cost cap cannot be enforced, so no more images can be generated this turn"
+            : `\nspent this turn: $${spent} of $${deps.maxCostUsd}`;
+      return text(`Results:\n${lines.join("\n")}${cost}${note}`);
     } catch (error) {
       const detail = error instanceof SafeError ? error.message : (error as Error).name;
       process.stderr.write(`${IMAGE_SERVER_NAME}: failed: ${detail}\n`);
