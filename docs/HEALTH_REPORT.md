@@ -40,7 +40,7 @@ from that.
 | Architecture | minor issues | 3 medium, 1 low | 2026-11-26 |
 | Code quality | minor issues | 9 low, 1 info | 2026-11-26 |
 | Testing | minor issues | 4 low, 1 info | 2026-11-26 |
-| Build & CI | minor issues | 1 medium, 7 low, 1 info | 2026-11-26 |
+| Build & CI | minor issues | 1 medium, 6 low, 1 info | 2026-11-26 |
 | Dependencies | healthy | 3 info | 2026-11-26 |
 | Docs & DX | minor issues | 1 medium, 6 low | 2026-11-26 |
 
@@ -65,7 +65,7 @@ findings are grouped at the end. Fixed and wontfix findings are listed in each a
 | ARCH-008, CODE-001..009 | low | Bundle check by hand, duplicated shapes and literals, type holes | S | open | fix |
 | TEST-008..011 | low | Scripted chats, Docker for every run, local harnesses | S-M | open | fix |
 | DOCS-008, 009, 011..014 | low | Doc gaps and stale references, `AGENTS.md` duplication | S | open | fix |
-| CI-004..006, 009..011 | low | Local deploy unguarded, rollback zip expiry, no tags, leftovers, unlinted YAML, redeploy of older commits | S | open | fix |
+| CI-004..006, 009, 011 | low | Local deploy unguarded, rollback zip expiry, no tags, leftovers, redeploy of older commits | S | open | fix |
 
 "Next step" is one of: fix, investigate, decide (needs a human call), monitor.
 
@@ -990,9 +990,11 @@ run; the CI-002 evidence below is from the first run.
 #### CI-010: Shell and workflow YAML are unlinted
 
 - **Severity / confidence / effort:** low / confirmed / S
-- **Status:** open (first seen 2026-11-26)
-- **Evidence:** `biome.json` covers code and JSON only.
-- **Recommendation:** add `actionlint` and `shellcheck` to CI.
+- **Status:** fixed (first seen 2026-11-26; fixed by `yarn lint:actions` and `yarn lint:shell` in `ci.yml`)
+- **Evidence:** `biome.json` covers code and JSON only. `scripts/deploy.sh` had a syntax error (a stray `|| zip=` line from the `--zip` change) that no check caught.
+- **Notes:**
+  - actionlint ignores `concurrency.queue` (unknown to its schema) through `.github/actionlint.yaml`.
+  - Composite `action.yml` `run:` blocks are still not linted.
 
 #### CI-011: A manual deploy can redeploy any older commit on `main`
 

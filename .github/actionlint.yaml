@@ -1,0 +1,5 @@
+paths:
+  .github/workflows/**/*.yml:
+    ignore:
+      # actionlint's schema predates concurrency.queue.
+      - 'unexpected key "queue" for "concurrency" section'

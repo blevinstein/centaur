@@ -127,7 +127,7 @@ After the first deploy, store secrets with the [CLI](cli.md) and register repos 
 ## Continuous deployment
 
 `.github/workflows/deploy.yml` deploys the stack on every push to `main` and on manual dispatch.
-`.github/workflows/ci.yml` (`yarn verify` and `yarn lint:cfn`) runs on pull requests and, for
+`.github/workflows/ci.yml` (`yarn verify`, `yarn lint:cfn`, `yarn lint:actions` and `yarn lint:shell`) runs on pull requests and, for
 pushes to `main`, as the first job of the Deploy workflow (`verify`, which has no path filter, so a
 docs-only push is checked once too); the `deploy` job runs only if it passes.
 

@@ -19,7 +19,8 @@ while [ $# -gt 0 ]; do
     *) usage ;;
   esac
 done
- || zip="$(cd "$(dirname "$zip")" && pwd)/$(basename "$zip")"
+[ -n "$stack" ] || usage
+[ -z "$zip" ] || zip="$(cd "$(dirname "$zip")" && pwd)/$(basename "$zip")"
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"

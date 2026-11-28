@@ -17,6 +17,8 @@
     "build": "tsc -p tsconfig.build.json && cp -R src/workflows/instructions dist/workflows/",
     "deploy-prod": "scripts/deploy.sh --stack centaur --params-file parameters-prod.json",
     "lint:cfn": "uvx --from cfn-lint==1.60.1 cfn-lint infra/*.yml",
+    "lint:actions": "uvx --from actionlint-py==1.7.12.24 actionlint .github/workflows/*.yml",
+    "lint:shell": "uvx --from shellcheck-py==0.11.0.1 shellcheck scripts/*.sh",
     "bundle:lambda": "esbuild src/lambda/handler.ts --bundle --platform=node --target=node24 --format=esm --outfile=dist/lambda/index.mjs --banner:js=\"import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);\""
   },
   "devDependencies": {

@@ -51,7 +51,7 @@
   (`src/cli/parameter-store.ts`) are separate interfaces; adding a method means updating
   `fakeParameterStore` (`test/helpers/receiver-fixtures.ts`) or `FakeParameterStore`.
 - Run `yarn lint:cfn` after IAM or template changes.
-- Run `actionlint` on `.github/workflows/*.yml` only; it rejects composite `action.yml` files.
+- `yarn lint:actions` (actionlint) and `yarn lint:shell` (shellcheck on `scripts/*.sh`) run in CI like `lint:cfn`. actionlint rejects composite `action.yml` files, so their `run:` blocks are not linted; its ignore for `concurrency.queue` lives in `.github/actionlint.yaml`.
 - `cookbookSnippets` (`test/helpers/cookbook-fixtures.ts`) reads every `// cookbook:`-tagged cedar
   block after `## Permit cookbook` in `docs/mcp.md`: put new sections before that heading, or tag
   each block with a tested id.

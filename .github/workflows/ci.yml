@@ -26,3 +26,5 @@ jobs:
           enable-cache: false
       - run: yarn verify
       - run: yarn lint:cfn
+      - run: yarn lint:actions
+      - run: yarn lint:shell
