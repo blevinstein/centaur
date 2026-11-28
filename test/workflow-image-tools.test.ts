@@ -20,6 +20,7 @@ describe("prepare with image generation", () => {
 
     expect(out.claude_args).not.toContain(TOOLS_RULE);
     expect(out.claude_args).not.toContain("--mcp-config");
+    expect(out.image_api_key_secret).toBe("");
   });
 
   it("starts the built-in server with a key reference, never the key", async () => {
@@ -43,6 +44,7 @@ describe("prepare with image generation", () => {
     });
     expect(written).not.toContain(KEY.OPENROUTER_API_KEY);
     expect(out.claude_args).toContain(TOOLS_RULE);
+    expect(out.image_api_key_secret).toBe("OPENROUTER_API_KEY");
   });
 
   it("reads the key from the configured secret name", async () => {

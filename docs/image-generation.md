@@ -27,11 +27,22 @@ image_generation:
 | `max_images` | `8` | Images saved in one turn; `n` is reduced to what is left. |
 | `api_key_secret` | `OPENROUTER_API_KEY` | Environment variable read at `prepare`. |
 
-The key reaches the server the way [MCP secrets](mcp.md#secrets) do: the caller sets it in the
-`env:` of the `turn` step (`OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}`), `prepare`
-fails before any poster call when it is unset, and `mcp.json` holds only a `${NAME}` reference.
-The same residual exposure applies: an allowed `Bash` tool can read the turn's environment. Cap
-spend on the OpenRouter key itself; `max_calls` and `max_images` only bound one turn.
+The key reaches the server through the `turn` action's `openrouter_api_key` input, which every
+consumer workflow already passes (`openrouter_api_key: ${{ secrets.OPENROUTER_API_KEY }}`), so no
+workflow change is needed. Two steps receive it as `OPENROUTER_API_KEY`: `prepare`, which fails
+before any poster call when it is unset, and the agent step, only when `prepare` reports image
+generation enabled (`image_api_key_secret` output). `mcp.json` holds only a `${NAME}` reference,
+which Claude Code expands from its own environment when it starts the server. The other steps
+(`audit-tool-calls`, `pr-details`, the push steps, `finish`, `notify-failure`) never get it.
+
+The action wires only the variable `OPENROUTER_API_KEY`. A different `api_key_secret` must be set
+by the caller in the `env:` of the `turn` step, like [MCP secrets](mcp.md#secrets), and then
+reaches every step. The agent step's value is empty when image generation is off, so a caller that
+sets `OPENROUTER_API_KEY` in `env:` itself should not combine that with a turn that has it off.
+
+The key is in the agent's process environment, so an allowed `Bash` tool can read it. Keep `Bash`
+out of `allowed_tools` for a bot with image generation, and cap spend on the OpenRouter key itself;
+`max_calls` and `max_images` only bound one turn.
 
 `centaur-images` is built in like `centaur-chat`: it is not an `mcp_servers` entry, so it does not
 go through the approval flow, a configured `mcp_servers.centaur-images` is rejected, and the repo's
@@ -86,3 +97,21 @@ summary). No live call was made.
 - Pricing and rate limits are per model and per key; the response reports `usage.cost`.
 
 Not used: `stream`, `url` results, `markup`, layered output, `gif` and `svg`.
+
+## Live check
+
+Run after pushing `main` with the `centaur-test-2` config, which enables the tools with the model
+above and `attachments.outbound`.
+
+1. Mention `centaur-test-2` in the test Slack channel: `generate one small image of a blue
+   centaur reading a book, jpeg, 1024x1024, and attach it`.
+2. In the workflow run, check that `Prepare turn` succeeded (the key reached it), that the agent
+   step called `mcp__centaur-images__generate_image`, and that the result names a
+   `centaur-images/image-<time>-<id>.jpeg` file and a cost. `Post reply` should show the file
+   attached.
+3. In Slack, check that the reply carries the image.
+4. Report back: the run URL, the reported cost, whether the image arrived, and any error text from
+   the tool result (401, 402 and 429 mean key, credits and rate limit respectively).
+5. To turn it off, remove the `image_generation` block (and `attachments` if unwanted) from
+   `apps/centaur-test-2/.centaur/config.yml` and push; to cut access at once, delete or rotate the
+   `OPENROUTER_API_KEY` repository secret.

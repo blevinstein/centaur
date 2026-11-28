@@ -142,6 +142,8 @@ export interface PrepareOutputs {
   base_url: string;
   fast_model: string;
   api_key_secret: string;
+  /** Env variable holding the image generation key; empty when image generation is off. */
+  image_api_key_secret: string;
   /** The thread's open pull request whose branch is the workspace; empty when the workspace is the default branch. */
   thread_pull_request: string;
   /** Where later steps read the config from when `prepare` replaced the workspace's checkout; else empty. */
@@ -226,6 +228,7 @@ const skipped: PrepareOutputs = {
   base_url: "",
   fast_model: "",
   api_key_secret: "",
+  image_api_key_secret: "",
   thread_pull_request: "",
   config_root: "",
 };
@@ -795,6 +798,7 @@ export async function prepare(deps: PrepareDeps): Promise<PrepareOutputs> {
     base_url: PROVIDER_SETTINGS[config.provider].base_url ?? "",
     fast_model: config.fast_model ?? "",
     api_key_secret: PROVIDER_SETTINGS[config.provider].api_key_secret,
+    image_api_key_secret: images.enabled ? images.api_key_secret : "",
     claude_args: buildClaudeArgs({
       config: {
         ...config,

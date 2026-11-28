@@ -14,3 +14,9 @@ provider: anthropic
 model: sonnet
 allowed_tools: "Read,Glob,Grep,Write,Edit"
 persona: .centaur/persona.md
+image_generation:
+  enabled: true
+  model: openai/gpt-image-2
+  allowed_models: [openai/gpt-image-2]
+attachments:
+  outbound: true

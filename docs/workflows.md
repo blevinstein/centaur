@@ -456,6 +456,8 @@ The API base URL comes from the bot's `provider` in the config, not from a varia
 
 The `turn` action also takes a single `api_key` input, used whatever the provider; it wins over `anthropic_api_key` and `openrouter_api_key`, so a provider added in `src/config/providers.ts` needs no new input.
 
+`openrouter_api_key` is also the key for [image generation](image-generation.md#config) (when `image_generation.api_key_secret` is `OPENROUTER_API_KEY`): `prepare` and the agent step receive it as `OPENROUTER_API_KEY`, the agent step only when the config enables image generation. Consumers need no workflow change.
+
 **Secret** the API key named by the bot's `provider` (`ANTHROPIC_API_KEY` or `OPENROUTER_API_KEY`), plus anything the agent's tools need.
 
 ## How the scripts are delivered

@@ -22,6 +22,10 @@ export const loadAction = (name: string): Action =>
 export const stepsWithEnv = (steps: ActionStep[], name: string) =>
   steps.filter((step) => step.env?.[name] !== undefined);
 
+/** The steps with an env value that mentions `needle`. */
+export const stepsExposing = (steps: ActionStep[], needle: string) =>
+  steps.filter((step) => Object.values(step.env ?? {}).some((value) => value.includes(needle)));
+
 export const actionNames = () => readdirSync(".github/actions");
 
 /** The env of every composite-action step that runs `node "$CENTAUR_CLI" <command>`. */
