@@ -7,7 +7,7 @@ import {
   type PolicyLayers,
 } from "../config/mcp-policy.js";
 import { type PolicyLintContext, policyProblems } from "../config/mcp-policy-lint.js";
-import { CHAT_SERVER_NAME } from "../mcp/server-config.js";
+import { CHAT_SERVER_NAME, IMAGE_SERVER_NAME } from "../mcp/server-config.js";
 import type { PosterClient } from "./aws.js";
 import { fetchDefaultBranchFile, repoFilePath } from "./default-branch-file.js";
 import type { GitHubRequester } from "./resolve.js";
@@ -42,9 +42,18 @@ const unreadable = (layer: PolicyLayer) => (error: unknown) => {
 /** The server and tool names a policy's literals are checked against, the chat server included. */
 export function policyLintContext(config: CentaurConfig): PolicyLintContext {
   const chat = config.chat_tools.scope === "chat";
+  const images = config.image_generation.enabled;
   return {
-    servers: [...Object.keys(config.mcp_servers), ...(chat ? [CHAT_SERVER_NAME] : [])],
-    allowedTools: [...config.allowed_tools, ...(chat ? [`mcp__${CHAT_SERVER_NAME}__*`] : [])],
+    servers: [
+      ...Object.keys(config.mcp_servers),
+      ...(chat ? [CHAT_SERVER_NAME] : []),
+      ...(images ? [IMAGE_SERVER_NAME] : []),
+    ],
+    allowedTools: [
+      ...config.allowed_tools,
+      ...(chat ? [`mcp__${CHAT_SERVER_NAME}__*`] : []),
+      ...(images ? [`mcp__${IMAGE_SERVER_NAME}__*`] : []),
+    ],
   };
 }
 

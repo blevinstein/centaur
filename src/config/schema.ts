@@ -28,6 +28,8 @@ const DEFAULT_CHAT_TOOLS = {
   max_messages: 50,
   slack_search: false,
 } as const;
+export const IMAGE_MAX_CALLS_LIMIT = 20;
+export const IMAGE_MAX_IMAGES_LIMIT = 32;
 export const EFFORT_LEVELS = ["low", "medium", "high", "xhigh", "max"] as const;
 export const RESPOND_TO = ["mention", "all"] as const;
 export const BOT_MESSAGES = ["ignore", "mention"] as const;
@@ -69,8 +71,10 @@ const serverName = slug
     message: `must not start with '${GITHUB_RESERVED_PREFIX}' (reserved for the action's built-in servers)`,
   });
 
+const secretName = z.string().regex(/^[A-Z][A-Z0-9_]*$/, "must be an environment variable name");
+
 const secretRef = z.strictObject({
-  secret: z.string().regex(/^[A-Z][A-Z0-9_]*$/, "must be an environment variable name"),
+  secret: secretName,
   prefix: z.string().optional(),
 });
 
@@ -244,6 +248,16 @@ export const centaurConfigSchema = z
         slack_search: z.boolean().default(DEFAULT_CHAT_TOOLS.slack_search),
       })
       .prefault({}),
+    image_generation: z
+      .strictObject({
+        enabled: z.boolean().default(false),
+        model: modelId.optional(),
+        allowed_models: z.array(modelId).min(1).optional(),
+        max_calls: z.number().int().min(1).max(IMAGE_MAX_CALLS_LIMIT).default(5),
+        max_images: z.number().int().min(1).max(IMAGE_MAX_IMAGES_LIMIT).default(8),
+        api_key_secret: secretName.default("OPENROUTER_API_KEY"),
+      })
+      .prefault({}),
     repository_instructions: z
       .strictObject({
         enabled: z.boolean().default(true),
@@ -297,6 +311,15 @@ export const centaurConfigSchema = z
         ok || ctx.addIssue({ code: "custom", path: ["chat_tools", path], message });
       requires("slack_search", config.chat_tools.scope === "chat", "needs chat_tools.scope: chat");
       requires("slack_search", declared.includes("slack"), "needs the slack platform in platforms");
+    }
+    if (config.image_generation.enabled) {
+      const { model, allowed_models: allowed } = config.image_generation;
+      const issue = (path: string, message: string) =>
+        ctx.addIssue({ code: "custom", path: ["image_generation", path], message });
+      if (!model) issue("model", "is required with image_generation.enabled");
+      else if (allowed && !allowed.includes(model)) {
+        issue("allowed_models", "must include image_generation.model");
+      }
     }
     const servers = Object.keys(config.mcp_servers);
     config.allowed_tools.forEach((tool, index) => {
@@ -356,6 +379,7 @@ export type PlatformSettings = z.output<typeof platformSettingsSchema>;
 export type PullRequestsConfig = CentaurConfig["pull_requests"];
 export type ExecutionMode = (typeof EXECUTION_MODES)[number];
 export type ChatToolsConfig = CentaurConfig["chat_tools"];
+export type ImageGenerationConfig = CentaurConfig["image_generation"];
 export type ChatToolsScope = (typeof CHAT_TOOLS_SCOPES)[number];
 export type Platform = (typeof PLATFORMS)[number];
 export type RespondTo = (typeof RESPOND_TO)[number];

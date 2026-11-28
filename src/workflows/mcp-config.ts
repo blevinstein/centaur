@@ -1,6 +1,11 @@
 import { fileURLToPath } from "node:url";
-import type { ChatToolsConfig, McpServer, SecretRef } from "../config/index.js";
-import { CHAT_SERVER_ENV } from "../mcp/server-config.js";
+import type {
+  ChatToolsConfig,
+  ImageGenerationConfig,
+  McpServer,
+  SecretRef,
+} from "../config/index.js";
+import { CHAT_SERVER_ENV, IMAGE_SERVER_ENV } from "../mcp/server-config.js";
 
 export interface McpConfig {
   mcpServers: Record<string, Record<string, unknown>>;
@@ -94,6 +99,28 @@ export function buildChatServerConfig(input: {
       [CHAT_SERVER_ENV.maxThreads]: String(chatTools.max_threads),
       [CHAT_SERVER_ENV.maxMessages]: String(chatTools.max_messages),
       ...(slackSearch ? { [CHAT_SERVER_ENV.slackSearch]: "1" } : {}),
+    },
+  };
+}
+
+export const IMAGE_SERVER_ENTRY = fileURLToPath(
+  new URL("../mcp/image-server-main.js", import.meta.url),
+);
+
+/** The key is passed as a `${NAME}` reference to the configured secret, so the file holds no value. */
+export function buildImageServerConfig(imageGeneration: ImageGenerationConfig, workspace: string) {
+  const { model, allowed_models, max_calls, max_images, api_key_secret } = imageGeneration;
+  return {
+    type: "stdio",
+    command: "node",
+    args: [IMAGE_SERVER_ENTRY],
+    env: {
+      [IMAGE_SERVER_ENV.apiKey]: `\${${api_key_secret}}`,
+      [IMAGE_SERVER_ENV.workspace]: workspace,
+      [IMAGE_SERVER_ENV.model]: String(model),
+      [IMAGE_SERVER_ENV.allowedModels]: (allowed_models ?? [model]).join(","),
+      [IMAGE_SERVER_ENV.maxCalls]: String(max_calls),
+      [IMAGE_SERVER_ENV.maxImages]: String(max_images),
     },
   };
 }

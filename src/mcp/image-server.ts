@@ -1,0 +1,174 @@
+import { randomUUID } from "node:crypto";
+import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
+import { extname, join } from "node:path";
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import { z } from "zod";
+import { OUTBOUND_FILE_BYTES } from "../poster-contract.js";
+import { resolveInside } from "../workflows/outbound-files.js";
+import { SafeError } from "../workflows/safe-error.js";
+import { type ImageRequest, requestImages } from "./image-client.js";
+import { IMAGE_OUTPUT_DIR, IMAGE_SERVER_NAME } from "./server-config.js";
+
+export const IMAGE_MAX_BYTES = 16 * 1024 * 1024;
+export const PROMPT_MAX = 4000;
+export const EDIT_INPUTS_MAX = 4;
+export const PER_CALL_IMAGES_MAX = 4;
+
+const OUTPUT_EXTENSIONS: Record<string, string> = {
+  "image/png": "png",
+  "image/jpeg": "jpg",
+  "image/webp": "webp",
+};
+const INPUT_TYPES: Record<string, string> = {
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  webp: "image/webp",
+};
+
+export interface ImageServerDeps {
+  apiKey: string;
+  workspace: string;
+  model: string;
+  allowedModels: string[];
+  maxCalls: number;
+  maxImages: number;
+  fetch?: typeof fetch;
+  timeoutMs?: number;
+}
+
+const text = (value: string, isError = false) => ({
+  content: [{ type: "text" as const, text: value }],
+  ...(isError && { isError }),
+});
+
+const generationShape = {
+  prompt: z.string().min(1).max(PROMPT_MAX),
+  model: z
+    .string()
+    .optional()
+    .describe("One of the allowed models; defaults to the configured one."),
+  n: z.number().int().min(1).max(PER_CALL_IMAGES_MAX).optional().describe("Images (default 1)."),
+  size: z
+    .string()
+    .optional()
+    .describe('A tier such as "1K" or "2K", or pixels such as "1024x1024"; varies by model.'),
+  aspect_ratio: z.string().optional().describe('For example "1:1" or "16:9".'),
+  quality: z.enum(["auto", "low", "medium", "high"]).optional(),
+  output_format: z
+    .enum(["png", "jpeg", "webp"])
+    .optional()
+    .describe("jpeg and webp are smaller to attach."),
+};
+
+type GenerationArgs = Omit<ImageRequest, "references" | "model" | "n"> & {
+  model?: string | undefined;
+  n?: number | undefined;
+};
+
+export function createImageServer(deps: ImageServerDeps) {
+  const outputDir = join(deps.workspace, IMAGE_OUTPUT_DIR);
+  let calls = 0;
+  let images = 0;
+
+  const toDataUrl = async (name: string) => {
+    const type = INPUT_TYPES[extname(name).slice(1).toLowerCase()];
+    const real = type
+      ? await resolveInside(deps.workspace, name).catch(() => undefined)
+      : undefined;
+    if (!type || !real || (await stat(real)).size > OUTBOUND_FILE_BYTES) {
+      throw new SafeError(
+        `${name} is not a png, jpeg or webp workspace file within ${OUTBOUND_FILE_BYTES} bytes`,
+      );
+    }
+    return `data:${type};base64,${(await readFile(real)).toString("base64")}`;
+  };
+
+  const save = async ({ bytes, mediaType }: { bytes: Buffer; mediaType: string }) => {
+    const extension = OUTPUT_EXTENSIONS[mediaType];
+    if (!extension || bytes.length === 0 || bytes.length > IMAGE_MAX_BYTES) {
+      return `skipped an image (${mediaType}, ${bytes.length} bytes): empty, too large or unsupported`;
+    }
+    const name = `image-${Date.now()}-${randomUUID().slice(0, 8)}.${extension}`;
+    await writeFile(join(outputDir, name), bytes, { flag: "wx" });
+    images += 1;
+    return `${IMAGE_OUTPUT_DIR}/${name}${
+      bytes.length > OUTBOUND_FILE_BYTES
+        ? ` (over the ${OUTBOUND_FILE_BYTES}-byte reply attachment limit; request jpeg or webp or a smaller size)`
+        : ""
+    }`;
+  };
+
+  const run = async (args: GenerationArgs, inputs?: string[]) => {
+    try {
+      const model = args.model ?? deps.model;
+      if (!deps.allowedModels.includes(model)) {
+        return text(
+          `Model ${model} is not allowed. Allowed: ${deps.allowedModels.join(", ")}.`,
+          true,
+        );
+      }
+      if (calls >= deps.maxCalls || images >= deps.maxImages) {
+        return text(
+          `The image budget for this turn is used up (${deps.maxCalls} calls, ${deps.maxImages} images). Do not retry.`,
+          true,
+        );
+      }
+      const references = inputs && (await Promise.all(inputs.map(toDataUrl)));
+      calls += 1;
+      const n = Math.min(args.n ?? 1, deps.maxImages - images);
+      const result = await requestImages(
+        { ...args, model, n, references },
+        {
+          apiKey: deps.apiKey,
+          ...(deps.fetch && { fetch: deps.fetch }),
+          ...(deps.timeoutMs && { timeoutMs: deps.timeoutMs }),
+        },
+      );
+      await mkdir(outputDir, { recursive: true });
+      const lines: string[] = [];
+      for (const image of result.images.slice(0, n)) lines.push(await save(image));
+      const cost = result.cost === undefined ? "" : `\ncost: $${result.cost}`;
+      return text(`Results:\n${lines.join("\n")}${cost}`);
+    } catch (error) {
+      const detail = error instanceof SafeError ? error.message : (error as Error).name;
+      process.stderr.write(`${IMAGE_SERVER_NAME}: failed: ${detail}\n`);
+      return text(`The image request failed: ${detail}`, true);
+    }
+  };
+
+  const server = new McpServer({ name: IMAGE_SERVER_NAME, version: "0.0.0" });
+  const annotations = { readOnlyHint: false, openWorldHint: true };
+  server.registerTool(
+    "generate_image",
+    {
+      description: `Generates images from a text prompt with OpenRouter and saves them under ${IMAGE_OUTPUT_DIR}/ in the workspace, returning the paths. Each call costs money and a turn has a call and image budget.`,
+      inputSchema: generationShape,
+      annotations,
+    },
+    (args) => run(args),
+  );
+  server.registerTool(
+    "edit_image",
+    {
+      description: `Edits or restyles png, jpeg or webp workspace images by prompt (image-to-image) and saves the results under ${IMAGE_OUTPUT_DIR}/. Support depends on the model.`,
+      inputSchema: {
+        ...generationShape,
+        inputs: z
+          .array(z.string())
+          .min(1)
+          .max(EDIT_INPUTS_MAX)
+          .describe("Workspace-relative paths of the images to edit."),
+      },
+      annotations,
+    },
+    ({ inputs, ...args }) => run(args, inputs),
+  );
+  return server;
+}
+
+/** Serves the image tools over stdio; stdout carries the protocol, so nothing else may write to it. */
+export async function serveImageServer(deps: ImageServerDeps) {
+  await createImageServer(deps).connect(new StdioServerTransport());
+}

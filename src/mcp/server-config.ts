@@ -7,3 +7,18 @@ export const CHAT_SERVER_ENV = {
   maxMessages: "CENTAUR_CHAT_MAX_MESSAGES",
   slackSearch: "CENTAUR_CHAT_SLACK_SEARCH",
 } as const;
+
+export const IMAGE_SERVER_NAME = "centaur-images";
+
+/** Workspace-relative directory the image server writes to; never committed by `push`. */
+export const IMAGE_OUTPUT_DIR = "centaur-images";
+
+/** Environment variables the turn's `mcp.json` passes to the image server process. */
+export const IMAGE_SERVER_ENV = {
+  apiKey: "OPENROUTER_API_KEY",
+  workspace: "CENTAUR_WORKSPACE",
+  model: "CENTAUR_IMAGE_MODEL",
+  allowedModels: "CENTAUR_IMAGE_ALLOWED_MODELS",
+  maxCalls: "CENTAUR_IMAGE_MAX_CALLS",
+  maxImages: "CENTAUR_IMAGE_MAX_IMAGES",
+} as const;

@@ -1,3 +1,4 @@
+import { IMAGE_OUTPUT_DIR } from "../mcp/server-config.js";
 import { type Exec, execCommand } from "./aws.js";
 
 export const BOT_IDENTITY = [
@@ -7,7 +8,7 @@ export const BOT_IDENTITY = [
   "user.email=41898282+github-actions[bot]@users.noreply.github.com",
 ];
 export const NO_DIFF_DRIVERS = ["--no-ext-diff", "--no-textconv"];
-export const NEVER_COMMITTED = [".centaur-turn", ".centaur-trusted"];
+export const NEVER_COMMITTED = [".centaur-turn", ".centaur-trusted", IMAGE_OUTPUT_DIR];
 
 const NEUTRALIZED_CONFIG = [
   "core.hooksPath=/dev/null",

@@ -8,6 +8,7 @@ import {
 } from "../src/config/index.js";
 import {
   DEFAULT_CHAT_TOOLS,
+  DEFAULT_IMAGE_GENERATION,
   DIRECT_EXECUTION,
   fullConfig,
   invalidConfigs,
@@ -42,6 +43,7 @@ describe("parseCentaurConfig", () => {
         },
         execution: { mode: "pull_request" },
         attachments: { outbound: false },
+        image_generation: DEFAULT_IMAGE_GENERATION,
         chat_tools: DEFAULT_CHAT_TOOLS,
         repository_instructions: { enabled: true, max_bytes: 32768, include_repo_root: false },
         skills: { builtin: true, consumer: true },
@@ -60,6 +62,7 @@ describe("parseCentaurConfig", () => {
     ["attachments", { outbound: false }],
     ["execution", { mode: "pull_request" }],
     ["chat_tools", { scope: "thread", max_threads: 20, max_messages: 50, slack_search: false }],
+    ["image_generation", DEFAULT_IMAGE_GENERATION],
     ["repository_instructions", { enabled: true, max_bytes: 32768, include_repo_root: false }],
     ["skills", { builtin: true, consumer: true }],
   ])("defaults the %s block the same whether omitted or empty", (section, documented) => {
@@ -113,6 +116,21 @@ describe("parseCentaurConfig", () => {
     });
   });
 
+  it("parses the image_generation opt-in over its defaults", () => {
+    expect(
+      parseCentaurConfig(withExtra("image_generation: {enabled: true, model: openai/gpt-image-2}")),
+    ).toMatchObject({
+      ok: true,
+      config: {
+        image_generation: {
+          ...DEFAULT_IMAGE_GENERATION,
+          enabled: true,
+          model: "openai/gpt-image-2",
+        },
+      },
+    });
+  });
+
   it("parses the outbound attachments opt-in and rejects unknown keys", () => {
     expect(parseCentaurConfig(withExtra("attachments: {outbound: true}"))).toMatchObject({
       ok: true,
@@ -162,6 +180,7 @@ describe("parseCentaurConfig", () => {
         execution: { mode: "pull_request" },
         attachments: { outbound: false },
         chat_tools: DEFAULT_CHAT_TOOLS,
+        image_generation: DEFAULT_IMAGE_GENERATION,
         repository_instructions: { enabled: true, max_bytes: 32768, include_repo_root: false },
         skills: { builtin: true, consumer: true },
         mcp_servers: {},

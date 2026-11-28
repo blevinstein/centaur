@@ -23,7 +23,7 @@ const hasHiddenSegment = (path: string) =>
  * symlinks) must be a regular file inside the real workspace with no hidden segment, so neither
  * `..`, an absolute path nor a symlink reaches anything the agent could not already commit.
  */
-async function resolveInside(workspace: string, name: string) {
+export async function resolveInside(workspace: string, name: string) {
   if (isAbsolute(name) || name.includes("\0")) return undefined;
   const root = await realpath(workspace);
   const real = await realpath(join(root, name));

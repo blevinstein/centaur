@@ -59,6 +59,15 @@ describe("pushExisting", () => {
     }
   });
 
+  it("never commits the image output directory", async () => {
+    const { write, push, remoteFiles } = await setup();
+    await write("centaur-images/image-1.png", "pixels\n");
+    await write("new.md", "hello\n");
+
+    await expect(push()).resolves.toMatchObject({ ok: true, commits: 1 });
+    expect(await remoteFiles()).toEqual(["new.md", "plan.md"]);
+  });
+
   it("falls back with conflict and leaves the workspace as the agent left it", async () => {
     const { work, write, push, advanceRemote, remoteLog } = await setup();
     await advanceRemote("plan.md", "potatoes\n");

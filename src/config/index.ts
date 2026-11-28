@@ -24,6 +24,7 @@ export {
   chatIdOf,
   declaredPlatforms,
   type ExecutionMode,
+  type ImageGenerationConfig,
   isRepoRelativePath,
   type McpServer,
   PLATFORMS,

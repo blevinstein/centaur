@@ -474,6 +474,8 @@ It is the backstop for a gate that did not run, was disabled or failed open; it 
 
 Design notes: [proposals/mcp-tool-policy.md](proposals/mcp-tool-policy.md).
 
+The opt-in built-in `centaur-images` server (image generation) is described in [image-generation.md](image-generation.md); it is not an `mcp_servers` entry.
+
 ## Permit cookbook
 
 There is no runtime allowlist ([mcp-allowlist.md](mcp-allowlist.md)): a generalized allow is a

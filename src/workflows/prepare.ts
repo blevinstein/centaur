@@ -9,7 +9,7 @@ import {
   threadPlatform,
 } from "../config/index.js";
 import { dispatchPayload } from "../dispatch-payload.js";
-import { CHAT_SERVER_NAME } from "../mcp/server-config.js";
+import { CHAT_SERVER_NAME, IMAGE_SERVER_NAME } from "../mcp/server-config.js";
 import type { ChatMessage } from "../poster-contract.js";
 import { threadKey } from "../thread-key.js";
 import {
@@ -37,7 +37,7 @@ import {
   type SuspendableServers,
   withoutServers,
 } from "./mcp-approval.js";
-import { buildChatServerConfig, buildMcpConfig } from "./mcp-config.js";
+import { buildChatServerConfig, buildImageServerConfig, buildMcpConfig } from "./mcp-config.js";
 import { enforceMcpPolicy, type McpPolicyDeps } from "./mcp-policy-check.js";
 import { type CandidateDeps, listCandidates, type TargetDeps } from "./pr-target.js";
 import {
@@ -577,8 +577,15 @@ export function buildClaudeArgs(input: {
   const allowNewPr = config.pull_requests.comment_new;
   const readRule = config.allowed_tools.includes("Read") ? [] : [`Read(./${TURN_DIR}/**)`];
   const chatRule = input.chatTools ? [`mcp__${CHAT_SERVER_NAME}__*`] : [];
+  const imageRule = config.image_generation.enabled ? [`mcp__${IMAGE_SERVER_NAME}__*`] : [];
   const skillRule = input.skills ? ["Skill"] : [];
-  const tools = [...config.allowed_tools, ...readRule, ...chatRule, ...skillRule].join(",");
+  const tools = [
+    ...config.allowed_tools,
+    ...readRule,
+    ...chatRule,
+    ...imageRule,
+    ...skillRule,
+  ].join(",");
   return [
     `--model ${shellArg(config.model)}`,
     ...(config.effort ? [`--effort ${shellArg(config.effort)}`] : []),
@@ -618,11 +625,22 @@ export async function prepare(deps: PrepareDeps): Promise<PrepareOutputs> {
   await assertSingleConfigStyle(configRoot, deps.root);
   const rootDir = await resolveRoot(configRoot, deps.root);
   const config = parseConfigOrThrow(await readConfigText(configRoot, deps.root));
+  const images = config.image_generation;
+  if (images.enabled && IMAGE_SERVER_NAME in config.mcp_servers) {
+    throw new Error(
+      `mcp_servers must not define "${IMAGE_SERVER_NAME}", which image_generation.enabled provides`,
+    );
+  }
   const { approvals, layers: policyLayers } = await enforceMcpPolicy(config, deps.mcpPolicy);
   const mcp = buildMcpConfig(config.mcp_servers, deps.env);
   if (mcp.missingSecrets.length > 0) {
     throw new Error(
       `mcp_servers reference secrets that are not set in the turn step's env: ${mcp.missingSecrets.join(", ")}`,
+    );
+  }
+  if (images.enabled && !deps.env[images.api_key_secret]) {
+    throw new Error(
+      `image_generation.api_key_secret names ${images.api_key_secret}, which is not set in the turn step's env`,
     );
   }
   if (chatToolsEnabled(config) && CHAT_SERVER_NAME in config.mcp_servers) {
@@ -732,6 +750,9 @@ export async function prepare(deps: PrepareDeps): Promise<PrepareOutputs> {
             slackSearch,
           }),
         }
+      : {}),
+    ...(images.enabled
+      ? { [IMAGE_SERVER_NAME]: buildImageServerConfig(images, deps.workspace) }
       : {}),
   };
   const hasMcpServers = Object.keys(mcpServers).length > 0;

@@ -7,6 +7,13 @@ export const DEFAULT_CHAT_TOOLS = {
   slack_search: false,
 };
 
+export const DEFAULT_IMAGE_GENERATION = {
+  enabled: false,
+  max_calls: 5,
+  max_images: 8,
+  api_key_secret: "OPENROUTER_API_KEY",
+};
+
 const BASE_FIELDS: Record<string, string | undefined> = {
   bot: "a",
   platforms: "{slack: {}}",
@@ -259,6 +266,26 @@ export const invalidConfigs: [name: string, text: string, path: string, message:
     "chat_tools.slack_search",
     /slack platform/,
   ],
+  ...[
+    ["enabled without a model", "enabled: true", "image_generation.model"],
+    [
+      "a model missing from allowed_models",
+      "enabled: true, model: a/b, allowed_models: [c/d]",
+      "image_generation.allowed_models",
+    ],
+    ["zero max_calls", "max_calls: 0", "image_generation.max_calls"],
+    ["excessive max_images", "max_images: 33", "image_generation.max_images"],
+    ["a lowercase secret name", "api_key_secret: key", "image_generation.api_key_secret"],
+    ["an unknown key", "other: 1", "image_generation"],
+  ].map(
+    ([name, field, path]) =>
+      [`image_generation with ${name}`, withExtra(`image_generation: {${field}}`), path, /./] as [
+        string,
+        string,
+        string,
+        RegExp,
+      ],
+  ),
   ["skills with an unknown key", withExtra("skills: {other: true}"), "skills", /unrecognized key/i],
   [
     "skills with a non-boolean switch",
