@@ -185,7 +185,7 @@ async function deliver(
   const delivery: Delivery = { threadIds: [], failed: [] };
   for (const target of state.start) {
     try {
-      const started = await poster.call<{ threadId: string }>({
+      const started = await poster.call({
         operation: "start-thread",
         bot: state.bot,
         text,

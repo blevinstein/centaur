@@ -1,4 +1,3 @@
-import { z } from "zod";
 import { type CentaurConfig, formatIssues } from "../config/index.js";
 import {
   evaluateMcpPolicy,
@@ -23,8 +22,6 @@ export interface McpPolicyDeps {
   poster: Pick<PosterClient, "call">;
 }
 
-const globalPolicyResponse = z.object({ policy: z.string().nullable() });
-
 /** The repo-relative path of the policy file for a Centaur root, as a URL path. */
 export const mcpPolicyPath = (root = ".") => repoFilePath(root, MCP_POLICY_FILE);
 
@@ -34,9 +31,7 @@ const fetchRepoPolicy = ({ repository, root, github }: McpPolicyDeps) =>
 
 /** The global layer is bundled with the poster Lambda; `null` means none is deployed. */
 async function fetchGlobalPolicy({ poster }: McpPolicyDeps, bot: string) {
-  const { policy } = globalPolicyResponse.parse(
-    await poster.call({ operation: "get-mcp-policy", bot }),
-  );
+  const { policy } = await poster.call({ operation: "get-mcp-policy", bot });
   return policy ?? undefined;
 }
 

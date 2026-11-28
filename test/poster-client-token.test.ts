@@ -10,10 +10,7 @@ describe("the poster client's caller token", () => {
   it.each(Object.entries(CALLER_CHECKED_OPERATIONS))(
     "adds the token to %s",
     async (_name, request) => {
-      const aws = createFakeAws(
-        () => ({}),
-        async () => "minted",
-      );
+      const aws = createFakeAws(undefined, async () => "minted");
 
       await aws.poster.call(request);
 
@@ -23,7 +20,7 @@ describe("the poster client's caller token", () => {
 
   it("keeps a token the caller supplied", async () => {
     const fetchToken = vi.fn(async () => "minted");
-    const aws = createFakeAws(() => ({}), fetchToken);
+    const aws = createFakeAws(undefined, fetchToken);
 
     await aws.poster.call(NO_TOKEN_OPERATIONS["resolve-pull-request"]);
 
@@ -32,12 +29,9 @@ describe("the poster client's caller token", () => {
   });
 
   it("sends the request without a token when none can be minted", async () => {
-    const aws = createFakeAws(
-      () => ({}),
-      async () => {
-        throw new Error("no grant");
-      },
-    );
+    const aws = createFakeAws(undefined, async () => {
+      throw new Error("no grant");
+    });
 
     await aws.poster.call(CALLER_CHECKED_OPERATIONS.post);
 

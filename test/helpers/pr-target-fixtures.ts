@@ -6,7 +6,7 @@ import {
   type TargetDeps,
   WORKFLOW_BOT_LOGIN,
 } from "../../src/workflows/pr-target.js";
-import { createFakeAws } from "./workflow-fixtures.js";
+import { createFakeAws, emptyPosterResult } from "./workflow-fixtures.js";
 
 export const REPOSITORY = "octo/sprout";
 export const THREAD_KEY = "0123456789ab";
@@ -48,10 +48,10 @@ export function targetSetup(
     }),
   };
   const aws = createFakeAws((request) => {
-    if (request.operation !== "resolve-pull-request") return {};
+    if (request.operation !== "resolve-pull-request") return emptyPosterResult(request);
     const link = options.links?.[request.pullRequest] ?? { found: false };
     if (link instanceof Error) throw link;
-    return link;
+    return link.found ? { threadKey: "k", ...link } : link;
   });
   const mask = vi.fn();
   const targets: TargetDeps = {

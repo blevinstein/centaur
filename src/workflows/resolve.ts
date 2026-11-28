@@ -132,9 +132,11 @@ export async function resolve(deps: ResolveDeps): Promise<ResolveOutputs> {
 
   const token = await deps.fetchToken();
   deps.mask(token);
-  const resolved = await deps.poster.call<
-    { found: false } | { found: true; bot: string; threadKey: string }
-  >({ operation: "resolve-pull-request", token, pullRequest: event.number });
+  const resolved = await deps.poster.call({
+    operation: "resolve-pull-request",
+    token,
+    pullRequest: event.number,
+  });
   if (!resolved.found) return skip("pull request is not linked to a thread");
 
   return {

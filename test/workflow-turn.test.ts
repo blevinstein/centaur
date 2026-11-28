@@ -26,6 +26,7 @@ import {
   botMessage,
   configText,
   createFakeAws,
+  emptyPosterResult,
   mcpConfigText,
   message,
   pullRequestLink,
@@ -648,7 +649,7 @@ describe("finish", () => {
     ]);
     const failing = createFakeAws((request) => {
       if (request.operation === "unreact") throw new Error("secret plans");
-      return {};
+      return emptyPosterResult(request);
     });
     await prepare(deps());
     await writeExecution({ structured_output: { reply: "secret reply" } });
@@ -859,7 +860,7 @@ describe("finish", () => {
     ]);
     const failing = createFakeAws((request) => {
       if (request.operation === "link-pull-request" && failure) throw new Error(failure);
-      return {};
+      return emptyPosterResult(request);
     });
     await prepare(deps());
     await writeExecution({ structured_output: { reply: "Done." } });

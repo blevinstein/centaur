@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { type PosterRequest, posterRequestSchema } from "../../src/lambda/poster.js";
-import type { ChatMessage } from "../../src/poster-contract.js";
+import type { ChatMessage, PosterOperation } from "../../src/poster-contract.js";
 import {
   createAttachmentDownloader,
   createPosterClient,
@@ -44,8 +44,29 @@ export const mcpConfigText = () =>
 
 type PosterHandler = (request: PosterRequest) => unknown;
 
+const EMPTY_RANGE = { oldest: null, exhausted: true };
+
+const POSTER_RESULTS = {
+  post: { messageId: "m" },
+  "start-thread": { threadId: "t" },
+  "resolve-destination": {},
+  read: { messages: [] },
+  unreact: { results: [] },
+  "get-mcp-policy": { policy: null },
+  register: { bot: "sprout", repo: "octo/sprout" },
+  "link-pull-request": { linked: true },
+  "resolve-pull-request": { found: false },
+  "mcp-approvals": { servers: {} },
+  "list-threads": { threads: [], scanned: EMPTY_RANGE },
+  "read-channel": { messages: [], scanned: EMPTY_RANGE },
+  "search-chat": { status: "ok", results: [] },
+} satisfies Record<PosterOperation, unknown>;
+
+/** A valid, empty result for the operation, for a fake poster that has nothing to say. */
+export const emptyPosterResult = (request: PosterRequest) => POSTER_RESULTS[request.operation];
+
 export function createFakeAws(
-  handler: PosterHandler = () => ({}),
+  handler: PosterHandler = emptyPosterResult,
   fetchToken?: () => Promise<string>,
 ) {
   const objects = new Map<string, string>();

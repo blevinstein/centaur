@@ -25,7 +25,7 @@ The main risks now fall into three groups:
   (CI-002, documented in `docs/deploy.md`).
 
 Closed since the first run: the tokenless poster calls (live setting `RequirePosterToken=true`),
-the argument-building and direct-mode path findings, the lost-message and timeout findings, three
+the argument-building and direct-mode path findings, the lost-message and timeout findings, four
 of the architecture findings and five of the testing findings, and four documentation findings.
 Privacy findings DOCS-001 to DOCS-003 remain fixed; the identifiers remain in git history.
 
@@ -58,7 +58,6 @@ findings are grouped at the end. Fixed and wontfix findings are listed in each a
 | SEC-006 | medium | Post-agent git steps trust agent-writable state | S | partly done | fix |
 | SEC-019 | medium | Tool-gate policy, hook settings and entry script are agent-writable (suspicion) | S | open | investigate |
 | DOCS-004 | medium | `TODO.md` and Beads both claim to be the tracker | M | open | decide |
-| ARCH-002 | medium | Poster results are untyped on the runner | M | open | fix |
 | ARCH-004 | medium | Two `ParameterStore` implementations | M | open | decide |
 | ARCH-005 | medium | Three hand-rolled GitHub REST clients | M | open | decide |
 | SEC-008, 009, 011, 012, 015, 020 | low | OIDC trust breadth, first-come `register`, unverified approval summary, symlink writes, install scripts and MCP token scope, name-prefix IAM scoping | S-M | open | fix or decide |
@@ -592,7 +591,7 @@ runner or the MCP code. Contracts between the Lambda and the runner are defined 
 - **CLI and MCP:** parts of `src/cli` and `src/mcp`.
 - **Scans:** import graph, casts, duplicated literals.
 
-Most `AGENTS.md` "update N places" rules can be traced to ARCH-002, 004 and 007 (ARCH-003 and ARCH-006 are fixed).
+Most `AGENTS.md` "update N places" rules can be traced to ARCH-004 and 007 (ARCH-002, ARCH-003 and ARCH-006 are fixed).
 
 #### ARCH-001: Runner imports Lambda runtime modules for constants
 
@@ -606,15 +605,12 @@ Most `AGENTS.md` "update N places" rules can be traced to ARCH-002, 004 and 007 
 #### ARCH-002: Poster results are untyped on the runner
 
 - **Severity / confidence / effort:** medium / confirmed / M
-- **Status:** open (first seen 2026-11-26, last verified 2026-11-26; the list-threads, read-channel,
-  search-chat and MCP-approval results now have schemas in `src/poster-contract.ts`)
-- **Evidence:**
-  - `src/workflows/aws.ts:58, 85, 148` (`call<T = unknown>`, then `z.custom` for the result);
-  - the `resolve-pull-request` result is redeclared in `prepare.ts:475`, `pr-target.ts:114` and
-    `resolve.ts:137`;
-  - `OPTIONAL_TOKEN_OPERATIONS` is a plain `ReadonlySet<string>`.
-- **Recommendation:** add a result schema per operation, keyed by operation name, and make `call`
-  generic over the operation.
+- **Status:** fixed (first seen 2026-11-26; fixed on branch `qb/arch-002`)
+- **Evidence:** `posterResultSchemas` in `src/poster-contract.ts` holds a result schema per
+  operation. `PosterClient.call` in `src/workflows/aws.ts` is generic over the request, validates
+  the response against that operation's schema and returns its inferred type. The three
+  `resolve-pull-request` declarations and the `get-mcp-policy` parse are gone, and
+  `OPTIONAL_TOKEN_OPERATIONS` is a `ReadonlySet<PosterOperation>`.
 
 #### ARCH-003: Structured-output contract is defined in three places
 

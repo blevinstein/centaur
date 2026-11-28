@@ -286,7 +286,7 @@ async function persistentContext(
   const [target] = prompt.targets;
   if (prompt.thread !== "persistent" || !target) return undefined;
   const token = await deps.fetchToken();
-  const { threadId } = await deps.poster.call<{ threadId?: string }>({
+  const { threadId } = await deps.poster.call({
     operation: "resolve-destination",
     token,
     bot: config.bot,
@@ -486,15 +486,14 @@ async function commentTurn(
 ): Promise<Turn | undefined> {
   const token = await comment.fetchToken();
   comment.mask(token);
-  const resolved = await deps.poster.call<
-    { found: false } | { found: true; bot: string; threadId: string }
-  >({
+  const resolved = await deps.poster.call({
     operation: "resolve-pull-request",
     token,
     pullRequest: comment.pullRequest,
     withThreadId: true,
   });
   if (!resolved.found) return undefined;
+  if (!resolved.threadId) throw new Error("the poster resolved the pull request without a thread");
   comment.mask(resolved.threadId);
   if (resolved.bot !== config.bot) {
     throw new Error(

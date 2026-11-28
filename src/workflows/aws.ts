@@ -3,24 +3,19 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { promisify } from "node:util";
-import { z } from "zod";
-import { CONTEXT_POLICIES } from "../config/index.js";
 import type { PosterRequest } from "../lambda/poster.js";
 import {
-  type ChatMessage,
   type ListThreadsRequest,
   type ListThreadsResult,
-  listThreadsResultSchema,
   type McpApprovalsRequest,
   type McpApprovalsResult,
-  mcpApprovalsResultSchema,
   OPTIONAL_TOKEN_OPERATIONS,
+  type PosterResult,
+  posterResultSchemas,
   type ReadChannelRequest,
   type ReadChannelResult,
-  readChannelResultSchema,
   type SearchChatRequest,
   type SearchChatResult,
-  searchChatResultSchema,
 } from "../poster-contract.js";
 import { firstLine } from "../text.js";
 import { SafeError } from "./safe-error.js";
@@ -59,7 +54,9 @@ const runAws = (exec: Exec, args: string[]) =>
   });
 
 export interface PosterClient {
-  call<T = unknown>(request: PosterRequest): Promise<T>;
+  call<Request extends PosterRequest>(
+    request: Request,
+  ): Promise<PosterResult<Request["operation"]>>;
   listThreads(request: Omit<ListThreadsRequest, "operation">): Promise<ListThreadsResult>;
   readChannel(request: Omit<ReadChannelRequest, "operation">): Promise<ReadChannelResult>;
   searchChat(request: Omit<SearchChatRequest, "operation">): Promise<SearchChatResult>;
@@ -86,7 +83,7 @@ export function createPosterClient(
   fetchToken?: () => Promise<string>,
 ): PosterClient {
   const client: PosterClient = {
-    async call<T>(unsigned: PosterRequest) {
+    async call(unsigned) {
       const request = await withCallerToken(unsigned, fetchToken);
       const dir = await mkdtemp(join(tmpdir(), "centaur-invoke-"));
       try {
@@ -105,7 +102,7 @@ export function createPosterClient(
           responseFile,
         ]);
         const meta = JSON.parse(invoked) as { FunctionError?: string };
-        const response = JSON.parse(await readFile(responseFile, "utf8")) as T & {
+        const response = JSON.parse(await readFile(responseFile, "utf8")) as {
           errorType?: string;
           errorMessage?: string;
         };
@@ -118,46 +115,32 @@ export function createPosterClient(
             `poster ${request.operation} failed (${response.errorType ?? meta.FunctionError})${detail}`,
           );
         }
-        return response;
+        return posterResultSchemas[request.operation].parse(response) as never;
       } finally {
         await rm(dir, { recursive: true, force: true });
       }
     },
     async listThreads(request) {
-      return listThreadsResultSchema.parse(
-        await client.call({ operation: "list-threads", ...request }),
-      );
+      return client.call({ operation: "list-threads", ...request });
     },
     async readChannel(request) {
-      return readChannelResultSchema.parse(
-        await client.call({ operation: "read-channel", ...request }),
-      );
+      return client.call({ operation: "read-channel", ...request });
     },
     async searchChat(request) {
-      return searchChatResultSchema.parse(
-        await client.call({ operation: "search-chat", ...request }),
-      );
+      return client.call({ operation: "search-chat", ...request });
     },
     async mcpApprovals(request) {
-      return mcpApprovalsResultSchema.parse(
-        await client.call({ operation: "mcp-approvals", ...request }),
-      );
+      return client.call({ operation: "mcp-approvals", ...request });
     },
   };
   return client;
 }
 
-/** The poster's `read` result; `policy` is absent for a thread with no stored context policy. */
-const readResultSchema = z.object({
-  messages: z.custom<ChatMessage[]>(),
-  policy: z.enum(CONTEXT_POLICIES).optional(),
-});
-
 type ReadRequest = { token: string; bot: string; threadId: string; visibleOnly?: boolean };
 
 /** A thread's stored transcript (oldest first) and its stored context policy, when it has one. */
 export async function readThread(poster: Pick<PosterClient, "call">, request: ReadRequest) {
-  return readResultSchema.parse(await poster.call({ operation: "read", ...request }));
+  return poster.call({ operation: "read", ...request });
 }
 
 /** The stored transcript of a thread, oldest first. */

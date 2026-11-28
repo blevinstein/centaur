@@ -16,6 +16,7 @@ import {
   configText,
   createFakeAws,
   createWorkspace,
+  emptyPosterResult,
   pullRequestLink,
   THREAD,
 } from "./workflow-fixtures.js";
@@ -93,7 +94,7 @@ export async function commentSetup(
         messages: options.messages ?? [],
         ...(options.storedPolicy ? { policy: options.storedPolicy } : {}),
       };
-    return {};
+    return emptyPosterResult(request);
   });
   const github: PullRequestReader = {
     details: vi.fn(async () => ({
@@ -151,7 +152,7 @@ export async function commentFinishSetup(
 ) {
   const aws = createFakeAws((request) => {
     if (request.operation === "post" && options.fail === "chat") throw new Error("chat is down");
-    return {};
+    return emptyPosterResult(request);
   });
   const { root, home, stateDir } = await createWorkspace({});
   const state: TurnState = {

@@ -125,7 +125,7 @@ export async function checkCandidate(
   try {
     const token = await deps.fetchToken();
     deps.mask(token);
-    const linked = await deps.poster.call<{ found: false } | { found: true; bot: string }>({
+    const linked = await deps.poster.call({
       operation: "resolve-pull-request",
       token,
       pullRequest: pullRequest.number,

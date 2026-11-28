@@ -6,7 +6,9 @@ public for webhooks; the handler treats any event with an `operation` key as a p
 everything else as a webhook. See [plan.md](plan.md#poster-lambda) for where it fits.
 
 Requests are JSON objects validated strictly (unknown keys are errors). A failure surfaces as a
-Lambda `FunctionError` whose payload carries the message. Bots must be fully configured and bound
+Lambda `FunctionError` whose payload carries the message. The runner validates each
+result against the operation's schema (`posterResultSchemas`, `src/poster-contract.ts`) and fails on a
+malformed one. Bots must be fully configured and bound
 to a repo (a connection's secrets under `bots/<bot>/platforms/<platform>/` plus `bots/<bot>/repo`) for every operation except `register`.
 
 | `operation` | Fields | Result |

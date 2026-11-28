@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { slug } from "./config/index.js";
+import { CONTEXT_POLICIES, slug } from "./config/index.js";
 
 export const UNREACT_MAX_MESSAGES = 50;
 export const LIST_THREADS_MAX = 50;
@@ -17,7 +17,7 @@ export const OUTBOUND_TOTAL_BYTES = 4 * 1024 * 1024;
 export const OUTBOUND_FILENAME_MAX = 100;
 
 /** The operations whose token is optional while `REQUIRE_POSTER_TOKEN` is off; the others always take one. */
-export const OPTIONAL_TOKEN_OPERATIONS: ReadonlySet<string> = new Set([
+export const OPTIONAL_TOKEN_OPERATIONS: ReadonlySet<PosterOperation> = new Set([
   "post",
   "unreact",
   "start-thread",
@@ -204,3 +204,48 @@ export const mcpApprovalsResultSchema = z.object({
 });
 export type McpApprovalsResult = z.infer<typeof mcpApprovalsResultSchema>;
 export type McpApprovalStatus = McpApprovalsResult["servers"][string];
+
+/** The poster's `read` result; `policy` is absent for a thread with no stored context policy. */
+export const readResultSchema = z.object({
+  messages: z.array(chatMessageSchema),
+  policy: z.enum(CONTEXT_POLICIES).optional(),
+});
+
+/** `threadId` is present only when the request asked for it (`withThreadId`). */
+export const resolvePullRequestResultSchema = z.discriminatedUnion("found", [
+  z.object({ found: z.literal(false) }),
+  z.object({
+    found: z.literal(true),
+    bot: z.string(),
+    threadKey: z.string(),
+    threadId: z.string().optional(),
+  }),
+]);
+
+/** Each operation's result, validated on the runner; a poster that answers otherwise is an error. */
+export const posterResultSchemas = {
+  post: z.object({ messageId: z.string() }),
+  "start-thread": z.object({ threadId: z.string() }),
+  "resolve-destination": z.object({
+    found: z.literal(false).optional(),
+    chatId: z.string().optional(),
+    threadId: z.string().optional(),
+  }),
+  read: readResultSchema,
+  unreact: z.object({
+    results: z.array(z.object({ messageId: z.string(), removed: z.boolean() })),
+  }),
+  "get-mcp-policy": z.object({ policy: z.string().nullable() }),
+  register: z.object({ bot: z.string(), repo: z.string() }),
+  "link-pull-request": z.object({ linked: z.boolean() }),
+  "resolve-pull-request": resolvePullRequestResultSchema,
+  "mcp-approvals": mcpApprovalsResultSchema,
+  "list-threads": listThreadsResultSchema,
+  "read-channel": readChannelResultSchema,
+  "search-chat": searchChatResultSchema,
+} as const;
+
+export type PosterOperation = keyof typeof posterResultSchemas;
+export type PosterResult<Operation extends PosterOperation> = z.infer<
+  (typeof posterResultSchemas)[Operation]
+>;

@@ -156,9 +156,11 @@
 - The Lambda bundle (`dist/lambda/index.mjs`) must not contain the MCP SDK or the chat server
   (`modelcontextprotocol`, `centaur-chat`): after changing imports run `yarn bundle:lambda` and `rg`
   the bundle for those strings.
-- A new field in a `list-threads` or `read-channel` result (for example `scanned`) goes in
-  `src/lambda/chat-context.ts` (schemas and types, which `PosterClient` in `src/workflows/aws.ts`
-  reuses), the `docs/poster.md` table and the `test/workflow-turn.test.ts` mocks.
+- A new poster operation, or a new field in a result (for example `scanned`), goes in
+  `posterResultSchemas` (`src/poster-contract.ts`), which `PosterClient.call` in
+  `src/workflows/aws.ts` validates against and takes its result type from; also the `docs/poster.md`
+  table and `POSTER_RESULTS` in `test/helpers/workflow-fixtures.ts`, whose empty results the fake
+  poster answers with.
 - The stored-history window comes from the `HistoryMaxMessages` and `HistoryTtlDays` stack
   parameters (`HISTORY_MAX_MESSAGES`, `HISTORY_TTL_DAYS`, read in `src/lambda/history-window.ts`,
   which holds the default and limit constants); `test/infra.test.ts` checks the defaults and limits

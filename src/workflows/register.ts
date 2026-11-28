@@ -24,5 +24,5 @@ export async function registerRepo({
   await enforceMcpPolicy(parseConfigOrThrow(config), mcpPolicy);
   const token = await fetchToken();
   mask(token);
-  return poster.call<{ bot: string; repo: string }>({ operation: "register", token, config });
+  return poster.call({ operation: "register", token, config });
 }

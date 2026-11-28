@@ -12,6 +12,7 @@ import {
   configText,
   createFakeAws,
   createWorkspace,
+  emptyPosterResult,
   message,
   pullRequestLink,
   THREAD,
@@ -40,7 +41,7 @@ export async function setup(
       return { threads: [], scanned: scannedRange(null, true) };
     if (request.operation === "read-channel")
       return { messages: [], scanned: scannedRange(null, true) };
-    return { messageId: "m" };
+    return emptyPosterResult(request);
   });
   const { root, home, stateDir } = await createWorkspace({
     [configFile]: config,
