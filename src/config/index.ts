@@ -1,6 +1,11 @@
 import { parse } from "yaml";
-import type { ZodError } from "zod";
-import { type CentaurConfig, centaurConfigSchema } from "./schema.js";
+import type { ZodError, ZodType } from "zod";
+import {
+  type CentaurConfig,
+  centaurConfigSchema,
+  type RegisterConfig,
+  registerConfigSchema,
+} from "./schema.js";
 
 export { PROVIDER_SETTINGS, PROVIDERS, type Provider } from "./providers.js";
 export {
@@ -37,8 +42,8 @@ export interface ConfigIssue {
   message: string;
 }
 
-export type ParseResult =
-  | { ok: true; config: CentaurConfig }
+export type ParseResult<T = CentaurConfig> =
+  | { ok: true; config: T }
   | { ok: false; issues: ConfigIssue[] };
 
 const formatPath = (path: PropertyKey[]): string =>
@@ -51,7 +56,7 @@ const formatPath = (path: PropertyKey[]): string =>
 const fromZodError = (error: ZodError): ConfigIssue[] =>
   error.issues.map((issue) => ({ path: formatPath(issue.path), message: issue.message }));
 
-export function parseCentaurConfig(text: string): ParseResult {
+function parseWith<T>(schema: ZodType<T>, text: string): ParseResult<T> {
   let raw: unknown;
   try {
     raw = parse(text);
@@ -61,11 +66,17 @@ export function parseCentaurConfig(text: string): ParseResult {
       issues: [{ path: "(root)", message: `invalid YAML: ${(error as Error).message}` }],
     };
   }
-  const result = centaurConfigSchema.safeParse(raw);
+  const result = schema.safeParse(raw);
   return result.success
     ? { ok: true, config: result.data }
     : { ok: false, issues: fromZodError(result.error) };
 }
+
+export const parseCentaurConfig = (text: string) => parseWith(centaurConfigSchema, text);
+
+/** Parses only what the Lambda's `register` needs; see `registerConfigSchema`. */
+export const parseRegisterConfig = (text: string): ParseResult<RegisterConfig> =>
+  parseWith(registerConfigSchema, text);
 
 export const formatIssues = (issues: ConfigIssue[]): string =>
   issues.map((issue) => `${issue.path}: ${issue.message}`).join("\n");

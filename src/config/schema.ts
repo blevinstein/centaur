@@ -96,16 +96,19 @@ export const mcpToolMatchesServer = (tool: string, server: string) =>
 
 const platformName = z.enum(PLATFORMS);
 
-const platformSettingsSchema = z.strictObject({
+const platformSettingsShape = {
   respond_to: z.enum(RESPOND_TO).default("mention"),
   bot_messages: z.enum(BOT_MESSAGES).default("ignore"),
-});
+};
 
-const platformsSchema = z
-  .partialRecord(platformName, platformSettingsSchema)
-  .refine((platforms) => Object.keys(platforms).length > 0, {
+const platformSettingsSchema = z.strictObject(platformSettingsShape);
+
+const platformsOf = <T extends z.ZodType>(settings: T) =>
+  z.partialRecord(platformName, settings).refine((platforms) => Object.keys(platforms).length > 0, {
     message: "must declare at least one platform (telegram or slack)",
   });
+
+const platformsSchema = platformsOf(platformSettingsSchema);
 
 const removedPromptPlatforms = z
   .never({
@@ -347,7 +350,18 @@ export const centaurConfigSchema = z
     ),
   }));
 
+/**
+ * The part of the config the Lambda's `register` reads. Unknown keys are ignored, so a new config
+ * key never needs a Lambda deploy first; the runner validates the full config
+ * (`centaurConfigSchema`).
+ */
+export const registerConfigSchema = z.object({
+  bot: slug,
+  platforms: platformsOf(z.object(platformSettingsShape)),
+});
+
 export type CentaurConfig = z.output<typeof centaurConfigSchema>;
+export type RegisterConfig = z.output<typeof registerConfigSchema>;
 export type PlatformSettings = z.output<typeof platformSettingsSchema>;
 export type PullRequestsConfig = CentaurConfig["pull_requests"];
 export type ExecutionMode = (typeof EXECUTION_MODES)[number];
@@ -362,7 +376,7 @@ export const declaredPlatforms = (config: { platforms: Partial<Record<Platform, 
   Object.keys(config.platforms) as Platform[];
 
 export function platformSettings(
-  config: Pick<CentaurConfig, "platforms">,
+  config: Pick<RegisterConfig, "platforms">,
   platform: Platform,
 ): PlatformSettings {
   const settings = config.platforms[platform];

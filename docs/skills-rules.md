@@ -260,11 +260,10 @@ All nine were accepted as recommended.
 
 ### Rollout order
 
-`register` parses the consumer's config in the Lambda, and consumer workflows run these actions at
-`@main`. The `skills` key therefore must not reach any consumer's default branch (and is not in this
-repository's own config) until the Lambda built from this change is deployed (`yarn deploy-prod`).
-Merging the code to `main` is safe without a consumer opting in: the defaults need no key, and
-`skills/` ships with the action checkout. Deploy first, then add the key, then check the `register`
+Consumer workflows run these actions at `@main`, and the Lambda's `register` parses only `bot` and
+`platforms` of the config, so the `skills` key needs no Lambda deploy. Merging the code to `main` is
+safe without a consumer opting in: the defaults need no key, and `skills/` ships with the action
+checkout. A consumer adds the key once the action change is on `main`, then checks the `register`
 run.
 
 ## Test plan and live check
