@@ -163,9 +163,18 @@ describe("destination list and remove", () => {
     );
   });
 
-  it("asks for --platform when bots connect on several platforms", async () => {
+  it("lists every connected platform by default and with --platform all", async () => {
     const cli = await harness("telegram", "slack");
+    await cli.run("destination", "list", "--platform", "all");
+    expect(cli.output.at(-1)).toBe("No destinations on telegram, slack.");
 
-    await expect(cli.run("destination", "list")).rejects.toThrow(/pass --platform/);
+    await cli.store.put("/centaur/chats/telegram/workshop", "-2", { secure: false });
+    await cli.store.put("/centaur/chats/slack/other", "C1", { secure: false });
+    await cli.run("destination", "list");
+    const everything = cli.output.at(-1);
+    await cli.run("destination", "list", "--platform", "all");
+
+    expect(everything).toBe("telegram  workshop  -2\nslack  other  C1");
+    expect(cli.output.at(-1)).toBe(everything);
   });
 });

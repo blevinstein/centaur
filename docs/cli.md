@@ -37,6 +37,11 @@ and one repo binding. Commands that act on a connection take `--platform <telegr
 be omitted when the bot has exactly one connection; with several, the command fails with
 `Bot "<x>" has several connections (...); pass --platform.` and changes nothing.
 
+The list commands (`destination list`, `access list`, `approvers list`) default to every platform
+the bot (for `destination list`, any bot) connects on, and never ask for `--platform`; it narrows
+them to one platform, and `--platform all` is the explicit default. When more than one platform is
+listed, each line starts with the platform name.
+
 ### `centaur bot add <bot> --platform <telegram|slack>`
 
 Stores a bot's secrets for one platform. The bot is created if it does not exist; otherwise the
@@ -123,10 +128,9 @@ the bot's connection (or is blocked) it prints a warning that the poster refuses
 
 ### `centaur destination list [--platform <platform>]`
 
-Prints one line per destination of the platform, `name  chatId[  threadId]`, sorted by name, or
-`No destinations on <platform>.`. Destinations are shared by every bot on the platform, so no bot is
-named; `--platform` may be omitted when bots connect on only one platform. Values are read as a bare
-chat ID or a JSON record.
+Prints one line per destination, `name  chatId[  threadId]`, sorted by name within each platform, or
+`No destinations on <platform>.`. Destinations are shared by every bot on a platform, so no bot is
+named. Values are read as a bare chat ID or a JSON record.
 
 ### `centaur destination remove <bot> <name> [--platform <platform>]`
 
@@ -206,7 +210,7 @@ access again.
 
 ### `centaur access list <bot> [--platform <platform>]`
 
-Prints, for one connection, each approved and blocked entry as `state  kind  id  name  time`, followed by
+Prints, for each connection, each approved and blocked entry as `state  kind  id  name  time`, followed by
 `alias=<name>` (the stored key of the destination name) for an approved chat that has one, or `Nothing approved or blocked for "<bot>".`.
 
 Changes take effect within about 30 seconds (the receiver's cache).

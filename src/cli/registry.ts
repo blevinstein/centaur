@@ -95,24 +95,49 @@ export function selectConnection(
   return only;
 }
 
-/** Resolves the platform a bot-independent command acts on: `--platform`, or the only platform any bot connects on. */
-export async function requirePlatform(
+/** The `--platform` value that selects every platform a list command can cover; the default for them. */
+export const ALL_PLATFORMS = "all";
+
+async function connectedPlatforms(store: ParameterStore, bot?: string): Promise<Platform[]> {
+  const byBot = await listBotConnections(store, bot);
+  if (bot !== undefined && !byBot.has(bot)) throw new CliError(`Unknown bot "${bot}".`);
+  const connected = [...byBot.values()].flatMap((connections) => [...connections.keys()]);
+  return PLATFORM_NAMES.filter((platform) => connected.includes(platform));
+}
+
+/**
+ * The platforms a list command covers: every one the bot (or, with no bot, any bot) connects on
+ * unless `--platform` names a single platform.
+ */
+export async function requirePlatforms(
   store: ParameterStore,
+  bot: string | undefined,
   requested?: string,
-): Promise<Platform> {
-  if (requested !== undefined) return parsePlatform(requested);
-  const platforms = new Set<Platform>();
-  for (const connections of (await listBotConnections(store)).values()) {
-    for (const platform of connections.keys()) platforms.add(platform);
+): Promise<Platform[]> {
+  if (requested !== undefined && requested !== ALL_PLATFORMS) {
+    return [parsePlatform(requested)];
   }
-  const [only] = platforms;
-  if (only === undefined) throw new CliError("No bot has a connection.");
-  if (platforms.size > 1) {
+  const platforms = await connectedPlatforms(store, bot);
+  if (platforms.length === 0) {
     throw new CliError(
-      `Bots connect on several platforms (${[...platforms].join(", ")}); pass --platform.`,
+      bot === undefined ? "No bot has a connection." : `Bot "${bot}" has no connections.`,
     );
   }
-  return only;
+  return platforms;
+}
+
+/** The lines each platform renders, led by the platform name when more than one platform is listed. */
+export async function linesByPlatform(
+  platforms: Platform[],
+  render: (platform: Platform) => Promise<string[]>,
+): Promise<string[]> {
+  const lines: string[] = [];
+  for (const platform of platforms) {
+    for (const line of await render(platform)) {
+      lines.push(platforms.length > 1 ? `${platform}  ${line}` : line);
+    }
+  }
+  return lines;
 }
 
 /** Resolves the connection a command acts on: `--platform`, or the bot's only connection. */

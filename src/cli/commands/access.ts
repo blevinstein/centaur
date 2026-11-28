@@ -17,8 +17,18 @@ import {
 import { encodeDestination, proposeDestinationName } from "../../lambda/destinations.js";
 import type { CliContext } from "../context.js";
 import { knownDestinations } from "../destinations.js";
-import { type PlatformOptions, withPlatformOption } from "../platform-option.js";
-import { CliError, type Platform, requireConnection } from "../registry.js";
+import {
+  type PlatformOptions,
+  withListPlatformOption,
+  withPlatformOption,
+} from "../platform-option.js";
+import {
+  CliError,
+  linesByPlatform,
+  type Platform,
+  requireConnection,
+  requirePlatforms,
+} from "../registry.js";
 
 function parseKind(value: string): AccessKind {
   if (!ACCESS_KINDS.includes(value as AccessKind)) {
@@ -125,22 +135,25 @@ export function registerAccessCommands(program: Command, context: CliContext): v
     }),
   );
 
-  withPlatformOption(access.command("list <bot>"))
+  withListPlatformOption(access.command("list <bot>"))
     .description("List approved and blocked chats and users")
     .action(async (bot: string, options: PlatformOptions) => {
-      const platform = await requireConnection(context.store, bot, options.platform);
-      const sections = ACCESS_KINDS.flatMap((kind) => [
-        { label: "approved", kind, prefix: approvedPrefix(bot, platform, kind) },
-        { label: "blocked", kind, prefix: blockedPrefix(bot, platform, kind) },
-      ]);
-      const lines: string[] = [];
-      for (const { label, kind, prefix } of sections) {
-        for (const parameter of (await context.store.listNames(prefix)).sort()) {
-          const { name, alias, at } = decodeEntry((await context.store.get(parameter)) ?? "");
-          const columns = [label, kind, subjectIdOf(parameter), name ?? "-", at];
-          lines.push([...columns, ...(alias ? [`alias=${alias}`] : [])].join("  "));
+      const platforms = await requirePlatforms(context.store, bot, options.platform);
+      const lines = await linesByPlatform(platforms, async (platform) => {
+        const sections = ACCESS_KINDS.flatMap((kind) => [
+          { label: "approved", kind, prefix: approvedPrefix(bot, platform, kind) },
+          { label: "blocked", kind, prefix: blockedPrefix(bot, platform, kind) },
+        ]);
+        const rows: string[] = [];
+        for (const { label, kind, prefix } of sections) {
+          for (const parameter of (await context.store.listNames(prefix)).sort()) {
+            const { name, alias, at } = decodeEntry((await context.store.get(parameter)) ?? "");
+            const columns = [label, kind, subjectIdOf(parameter), name ?? "-", at];
+            rows.push([...columns, ...(alias ? [`alias=${alias}`] : [])].join("  "));
+          }
         }
-      }
+        return rows;
+      });
       context.log(
         lines.length > 0 ? lines.join("\n") : `Nothing approved or blocked for "${bot}".`,
       );

@@ -151,6 +151,19 @@ describe("approvers list", () => {
 });
 
 describe("--platform", () => {
+  it("lists each platform's approvers by default and with --platform all", async () => {
+    const cli = await createApproverHarness(["telegram", "slack"]);
+    await cli.addApprover("garden", "slack", "U2", "U1");
+
+    await cli.run("approvers", "list", "garden");
+    await cli.run("approvers", "list", "garden", "--platform", "all");
+
+    expect(cli.output.at(-1)).toBe(cli.output.at(-2));
+    expect(cli.output.at(-1)).toMatch(
+      /^telegram {2}No approvers for "garden" on telegram\.\ntelegram {2}The admin \(\S+\) is always an approver\.\nslack {2}U2 {2}2026-01-02T03:04:05\.000Z {2}added by U1\nslack {2}The admin/,
+    );
+  });
+
   it("is required with several connections and selects the connection", async () => {
     const cli = await createApproverHarness(["telegram", "slack"]);
 

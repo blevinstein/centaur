@@ -221,6 +221,20 @@ describe("access with several connections", () => {
     return cli;
   }
 
+  it("lists every connection of the bot by default and with --platform all", async () => {
+    const cli = await harnessWithTwoConnections();
+    await cli.run("access", "approve", "garden", "user", "U1", "--platform", "slack");
+
+    await cli.run("access", "list", "garden");
+    await cli.run("access", "list", "garden", "--platform", "all");
+    expect(cli.output.at(-1)).toBe(cli.output.at(-2));
+    expect(cli.output.at(-1)).toMatch(/^slack {2}approved {2}user {2}U1/);
+
+    await cli.run("access", "revoke", "garden", "user", "U1", "--platform", "slack");
+    await cli.run("access", "list", "garden", "--platform", "all");
+    expect(cli.output.at(-1)).toBe('Nothing approved or blocked for "garden".');
+  });
+
   it("acts on the connection named by --platform and leaves the other alone", async () => {
     const cli = await harnessWithTwoConnections();
 
@@ -245,7 +259,6 @@ describe("access with several connections", () => {
     ["revoke", ["user", "1"]],
     ["block", ["user", "1"]],
     ["unblock", ["user", "1"]],
-    ["list", []],
   ])("%s requires --platform", async (command, rest) => {
     const cli = await harnessWithTwoConnections();
     const before = cli.store.names();
