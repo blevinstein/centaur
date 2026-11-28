@@ -35,7 +35,7 @@ from that.
 
 | Area | Status | Open findings | Last inspected |
 | --- | --- | --- | --- |
-| Security | needs attention | 1 high, 3 medium, 5 low, 1 info | 2026-11-26 |
+| Security | needs attention | 1 high, 3 medium, 4 low, 1 info | 2026-11-26 |
 | Reliability | minor issues | 1 medium, 6 low, 1 info | 2026-11-26 |
 | Architecture | minor issues | 3 medium, 1 low | 2026-11-26 |
 | Code quality | minor issues | 1 low, 1 info | 2026-11-26 |
@@ -60,7 +60,7 @@ findings are grouped at the end. Fixed and wontfix findings are listed in each a
 | DOCS-004 | medium | `TODO.md` and Beads both claim to be the tracker | M | open | decide |
 | ARCH-004 | medium | Two `ParameterStore` implementations | M | open | decide |
 | ARCH-005 | medium | Three hand-rolled GitHub REST clients | M | open | decide |
-| SEC-008, 009, 012, 015, 020 | low | OIDC trust breadth, first-come `register`, symlink writes, install scripts and MCP token scope, name-prefix IAM scoping | S-M | open | fix or decide |
+| SEC-008, 009, 015, 020 | low | OIDC trust breadth, first-come `register`, install scripts and MCP token scope, name-prefix IAM scoping | S-M | open | fix or decide |
 | REL-013, REL-015..019 | low | Small races, unbounded reads and loops, no alarms | S-M | open | fix |
 | ARCH-008, CODE-009 | low | Bundle check by hand, duplicated shapes and literals, type holes | S | open | fix |
 | TEST-008 | low | Scripted chats hide real behavior; no real Slack fixture | S-M | open | fix |
@@ -237,8 +237,12 @@ Detail for every open finding in this area is in the private addendum.
 #### SEC-012: Turn directory writes don't check for symlinks
 
 - **Severity / confidence / effort:** low / speculative / S
-- **Status:** open (first seen 2026-11-26)
-- **Evidence:** the `TURN_DIR` writes in `src/workflows/prepare.ts`
+- **Status:** fixed 2026-11-28 (first seen 2026-11-26): `prepare` removes `.centaur-turn` (a
+  committed symlink at it or under it is removed as a link, never followed) and recreates it empty
+  before anything is written (`resetTurnDir` in `src/workflows/prepare.ts`).
+- **Evidence:** the `TURN_DIR` writes in `src/workflows/prepare.ts`; a committed symlink at
+  `.centaur-turn` or `.centaur-turn/attachments` redirected the attachment, prompt and MCP config
+  writes (`test/workflow-turn-dir.test.ts`).
 - **Recommendation:** recreate the directory fresh before writing.
 
 #### SEC-013: Third-party actions pinned by tag; install scripts enabled

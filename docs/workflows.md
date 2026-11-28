@@ -535,6 +535,8 @@ the repository top, which yields one guide.
 
 1. `prepare` reads the config, reads the thread from the poster (`read`), determines the
    unprocessed messages and the context policy, and writes the prompt to `.centaur-turn/prompt.md`.
+   It first deletes and recreates `.centaur-turn/` empty, so a symlink committed at or under it
+   (the checkout is untrusted) is removed rather than written through.
    It copies the images and PDFs attached to the messages the prompt shows (pending ones, plus the earlier
    ones when the history is included) from the session bucket into `.centaur-turn/attachments/`,
    newest 10 at most, and lists each by path under its message; older files are listed as not

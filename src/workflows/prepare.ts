@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { basename, join, relative } from "node:path";
 import {
   type CentaurConfig,
@@ -603,6 +603,16 @@ const existing = async (dir: string, names: string[]) =>
     await Promise.all(names.map(async (name) => ((await exists(join(dir, name))) ? name : "")))
   ).filter(Boolean);
 
+/**
+ * Recreates the turn directory empty. The checkout is untrusted, so a committed symlink at or
+ * under `TURN_DIR` is removed as a link, never followed, before anything is written.
+ */
+async function resetTurnDir(workspace: string) {
+  const dir = join(workspace, TURN_DIR);
+  await rm(dir, { recursive: true, force: true });
+  await mkdir(dir);
+}
+
 export async function prepare(deps: PrepareDeps): Promise<PrepareOutputs> {
   const configRoot = deps.configRoot ?? deps.workspace;
   await assertSingleConfigStyle(configRoot, deps.root);
@@ -622,6 +632,7 @@ export async function prepare(deps: PrepareDeps): Promise<PrepareOutputs> {
   }
   const directory = sessionDirectory(deps.home, deps.workspace);
   await mkdir(directory, { recursive: true });
+  await resetTurnDir(deps.workspace);
   if (deps.promptName && deps.comment) {
     throw new Error("a turn is either a scheduled prompt or a pull request comment, not both");
   }
@@ -691,7 +702,6 @@ export async function prepare(deps: PrepareDeps): Promise<PrepareOutputs> {
   };
   const projectFolder = relative(configRoot, rootDir);
   const guides = await existing(rootDir, PROJECT_GUIDES);
-  await mkdir(join(deps.workspace, TURN_DIR), { recursive: true });
   await writeFile(
     join(deps.workspace, PROMPT_FILE),
     [

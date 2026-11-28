@@ -134,7 +134,7 @@
   `pull_requests` config; `promptTargets` in `src/workflows/prepare.ts` feeds both the
   schema and the prompt. `checkCandidate` in `src/workflows/pr-target.ts` is the only place a PR
   target is validated; never trust a PR number from the turn state. The turn state lives outside the workspace
-  (`src/workflows/turn-state.ts`, `$RUNNER_TEMP/centaur-turn/`; `TurnState` and `ToolPolicyState` derive from its zod schemas, which `readTurnState` and `readToolPolicy` enforce on read, so a new field goes in the schema); pass `stateDir`, never a workspace path, to `finish`, `notifyFailure` and `describePullRequest`.
+  (`src/workflows/turn-state.ts`, `$RUNNER_TEMP/centaur-turn/`; `TurnState` and `ToolPolicyState` derive from its zod schemas, which `readTurnState` and `readToolPolicy` enforce on read, so a new field goes in the schema); pass `stateDir`, never a workspace path, to `finish`, `notifyFailure` and `describePullRequest`. `prepare` recreates `.centaur-turn/` empty before writing (the checkout may commit symlinks there); write turn files only after that.
 - A value that reaches `finish` through the turn action needs both an env entry in
   `.github/actions/turn/action.yml` and a dep in the `finish` command in `src/workflows/program.ts`.
   `plan-pr` and `finish` get `CENTAUR_CONFIG_ROOT` from `inputs.config_root`. `test/workflow-cli.test.ts`
