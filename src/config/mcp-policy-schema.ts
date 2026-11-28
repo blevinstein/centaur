@@ -8,6 +8,7 @@ entity McpServer = {
   url: String,
   command: String,
   args: Set<String>,
+  envKeys: Set<String>,
   pinned: Bool,
 };
 entity McpTool = {

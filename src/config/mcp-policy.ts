@@ -18,6 +18,10 @@ const PLAIN_COMMAND = /^[A-Za-z0-9][\w.-]*$/;
 const GENERIC_RUNNERS =
   /^(?:python[\d.]*|pypy[\d.]*|[a-z]*sh|env|node|nodejs|deno|bun|perl|ruby|php|lua|awk|sed|find|xargs|eval|exec|sudo|busybox|powershell|pwsh|npx|npm|pnpm|yarn|uv|uvx|pip[\d.]*|pipx|curl|wget)$/i;
 
+// Environment variables that redirect package resolution or change which code a launcher loads.
+const RESOLUTION_ENV_KEY =
+  /^(?:UV_|PIP_|NPM_CONFIG_|PYTHON|LD_|DYLD_|PATH$|NODE_OPTIONS$|NODE_PATH$|NODE_EXTRA_CA_CERTS$)/i;
+
 const COMMIT_SHA = "[0-9a-f]{40}";
 const URL_SEGMENT = "[\\w~-][\\w.~-]*";
 const GIT_HTTPS_URL = `git\\+https://[\\w-]+(?:\\.[\\w-]+)*(?::\\d+)?(?:/${URL_SEGMENT})+`;
@@ -83,7 +87,10 @@ const NPX_FLAGS: FlagTable = {
   "--no-fund": "bool",
 };
 
-type ParsedLauncherArgs = { flagValues: Map<string, string[]>; positional: string | undefined };
+type ParsedLauncherArgs = {
+  flagValues: Map<string, string[]>;
+  positional: string | undefined;
+};
 
 // Arguments after the first positional belong to the launched tool. Undefined when a flag is
 // unknown, lacks its value or takes one it cannot take.
@@ -151,17 +158,20 @@ export function describeServer(server: McpServer) {
       url: server.url,
       command: "",
       args: [],
+      envKeys: [],
       pinned: false,
     };
   }
   const args = server.args ?? [];
+  const envKeys = Object.keys(server.env ?? {});
   return {
     transport: "stdio",
     host: "",
     url: "",
     command: server.command,
     args,
-    pinned: isPinned(server.command, args),
+    envKeys,
+    pinned: !envKeys.some((key) => RESOLUTION_ENV_KEY.test(key)) && isPinned(server.command, args),
   };
 }
 
@@ -264,7 +274,11 @@ function authorize(
   ) as [Evaluation, Evaluation];
   const denial =
     [pending, approved].find(({ final }) => final) ?? (approved.allowed ? undefined : approved);
-  if (denial) return { kind: "deny", message: denial.message ?? "not permitted by any policy" };
+  if (denial)
+    return {
+      kind: "deny",
+      message: denial.message ?? "not permitted by any policy",
+    };
   return pending.allowed ? { kind: "allow" } : { kind: "approval-required" };
 }
 
@@ -306,12 +320,21 @@ export function evaluateMcpPolicy(
   for (const [name, server] of Object.entries(servers)) {
     const outcome: Outcome =
       "errors" in parsed
-        ? { kind: "deny", message: `operator policy is invalid: ${parsed.errors.join("; ")}` }
+        ? {
+            kind: "deny",
+            message: `operator policy is invalid: ${parsed.errors.join("; ")}`,
+          }
         : authorize(bot, name, server, parsed.policies);
     if (outcome.kind === "deny") {
-      result.issues.push({ path: `mcp_servers.${name}`, message: outcome.message });
+      result.issues.push({
+        path: `mcp_servers.${name}`,
+        message: outcome.message,
+      });
     } else if (outcome.kind === "approval-required") {
-      result.approvals.push({ name, key: mcpApprovalKey(name, server, allowedTools) });
+      result.approvals.push({
+        name,
+        key: mcpApprovalKey(name, server, allowedTools),
+      });
     }
   }
   return result;

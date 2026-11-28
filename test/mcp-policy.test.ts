@@ -9,6 +9,8 @@ import {
   type PolicyLayers,
   validateMcpPolicy,
 } from "../src/config/mcp-policy.js";
+import type { McpServer } from "../src/config/schema.js";
+import { mcpServersFrom } from "./helpers/config-fixtures.js";
 import {
   ALLOWED,
   APPROVAL_REQUIRED,
@@ -189,6 +191,7 @@ describe("describeServer", () => {
       url: "https://api.githubcopilot.com/mcp/",
       command: "",
       args: [],
+      envKeys: [],
       pinned: false,
     });
   });
@@ -200,8 +203,37 @@ describe("describeServer", () => {
       url: "",
       command: "npx",
       args: ["-y", "@example/docs-mcp@1.4.2"],
+      envKeys: ["INDEX_URL", "API_KEY"],
       pinned: true,
     });
+  });
+
+  it.each([
+    "UV_INDEX_URL",
+    "UV_DEFAULT_INDEX",
+    "NPM_CONFIG_REGISTRY",
+    "npm_config_registry",
+    "PIP_INDEX_URL",
+    "PATH",
+    "PYTHONPATH",
+    "LD_PRELOAD",
+    "NODE_OPTIONS",
+  ])("is not pinned when env sets %s", (key) => {
+    const servers = mcpServersFrom(
+      `  docs:\n    command: npx\n    args: ["-y", "pkg@1.4.2"]\n    env:\n      ${key}: x\n`,
+    );
+    expect(describeServer(servers.docs as McpServer)).toMatchObject({
+      envKeys: [key],
+      pinned: false,
+    });
+  });
+
+  it("lets a policy forbid a server by env key", () => {
+    const forbid = `forbid(principal, action == Action::"UseServer", resource) when { resource.envKeys.contains("API_KEY") };`;
+    expect(
+      checkMcpPolicy("bot", { docs: docsSearchServer }, `${PERMIT_ANY_PINNED}\n${forbid}`),
+    ).toHaveLength(1);
+    expect(validateMcpPolicy(forbid)).toEqual([]);
   });
 });
 
@@ -252,7 +284,10 @@ describe("checkMcpPolicy", () => {
   it("denies every server when the policy does not parse", () => {
     const issues = checkMcpPolicy("garden", githubServers, "permit(");
     expect(issues).toEqual([
-      { path: "mcp_servers.ghmcp", message: expect.stringMatching(/^operator policy is invalid/) },
+      {
+        path: "mcp_servers.ghmcp",
+        message: expect.stringMatching(/^operator policy is invalid/),
+      },
     ]);
   });
 
@@ -389,7 +424,10 @@ describe("this repo's infra/mcp-policy.cedar", () => {
       false,
     ],
   ])("as a ceiling for uvx: %s", (_name, source, repo, allowed) => {
-    const issues = checkMcpPolicy("garden", uvxGitServers(source), { global, repo });
+    const issues = checkMcpPolicy("garden", uvxGitServers(source), {
+      global,
+      repo,
+    });
     expect(issues).toHaveLength(allowed ? 0 : 1);
     if (!allowed && repo === PERMIT_UVX) expect(issues[0]?.message).toMatch(/forbidden by policy/);
   });
@@ -481,7 +519,10 @@ describe("evaluateMcpPolicy approval outcomes", () => {
     ["a repo approval permit", { global: ceiling, repo: PERMIT_WHEN_APPROVED }],
     [
       "a global and a repo approval permit",
-      { global: `${ceiling}\n${PERMIT_WHEN_APPROVED}`, repo: PERMIT_WHEN_APPROVED },
+      {
+        global: `${ceiling}\n${PERMIT_WHEN_APPROVED}`,
+        repo: PERMIT_WHEN_APPROVED,
+      },
     ],
   ])("a global forbid binds over %s", (_name, layers) => {
     expect(outcomeOf(evaluateMcpPolicy("garden", untrustedServers, layers))).toBe(

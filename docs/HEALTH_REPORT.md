@@ -19,9 +19,8 @@ The main risks now fall into three groups:
   and environment that the later trusted steps (the MCP audit, the push and finish steps) and the
   tool gate read: `GITHUB_ENV`, the turn state directory, the built CLI (SEC-006, SEC-016 (accepted),
   SEC-019). The full fix is the job split already tracked as `centaur-9af.7`.
-- **Operator controls that a consumer config can still step around.** The MCP "pinned" check and
-  the policy ignore a server's `env` (SEC-017). Shared session storage is still not isolated per
-  repository (SEC-002).
+- **Operator controls that a consumer config can still step around.** Shared session storage is
+  still not isolated per repository (SEC-002).
 - **Continuous deployment.** The deploy job installs dependencies, with install scripts on, while
   the OIDC token for the deploy role is available (SEC-018). Merging to `main` is still equivalent
   to administering the stack (CI-002, documented in `docs/deploy.md`).
@@ -37,7 +36,7 @@ from that.
 
 | Area | Status | Open findings | Last inspected |
 | --- | --- | --- | --- |
-| Security | needs attention | 1 high, 5 medium, 7 low, 1 info | 2026-11-26 |
+| Security | needs attention | 1 high, 4 medium, 7 low, 1 info | 2026-11-26 |
 | Reliability | minor issues | 1 medium, 11 low, 1 info | 2026-11-26 |
 | Architecture | minor issues | 5 medium, 1 low | 2026-11-26 |
 | Code quality | minor issues | 9 low, 1 info | 2026-11-26 |
@@ -54,7 +53,6 @@ findings are grouped at the end. Fixed and wontfix findings are listed in each a
 | ID | Severity | Title | Effort | Status | Next step |
 | --- | --- | --- | --- | --- | --- |
 | SEC-002 | high | Shared session storage not isolated per repository | M | open (documented) | fix |
-| SEC-017 | medium | MCP `pinned` check and policy ignore a server's `env` | S | open | fix |
 | SEC-018 | medium | Deploy job runs install scripts while the deploy role's OIDC token is available | S | open | fix |
 | CI-002 | medium | `main` ruleset has no required status check | S | in-progress | decide |
 | REL-006 | medium | `finish` writes the processed marker after posting the reply, unguarded | S | partly done | fix |
@@ -164,7 +162,7 @@ Detail for every open finding in this area is in the private addendum.
 
 - **Severity / confidence / effort:** medium / confirmed / S
 - **Status:** fixed for the launcher arguments (first seen 2026-11-26; fixed in `8172a42`,
-  verified 2026-11-26). The server's `env` is still not checked: see SEC-017.
+  verified 2026-11-26). A server's `env` keys that redirect resolution now make `pinned` false: see SEC-017.
 - **Evidence:** `src/config/mcp-policy.ts:14-142`: the launcher flag tables are allow-lists, any
   unknown flag, a missing value or a mutable git ref makes `isPinned` false, and `--with` extras and
   the launched command are checked too.
@@ -299,8 +297,8 @@ Detail for every open finding in this area is in the private addendum.
 #### SEC-017: MCP `pinned` check and policy ignore a server's `env`
 
 - **Severity / confidence / effort:** medium / confirmed (code and docs; not exploited) / S
-- **Status:** open (first seen 2026-11-26)
-- **Evidence:** `src/config/mcp-policy.ts:145-166` (`describeServer`) builds the policy's `McpServer`
+- **Status:** fixed (first seen 2026-11-26; fixed on `qb/sec-017`; `.npmrc` and `uv.toml` remain a documented residual)
+- **Evidence (before the fix):** `src/config/mcp-policy.ts` (`describeServer`) builds the policy's `McpServer`
   entity from `command`, `args` and the URL only, and `src/config/mcp-policy-schema.ts:3-12` has no
   `env` or `headers` attribute. `src/config/schema.ts:88-90` lets a local server set any `env`
   strings. `docs/mcp.md:242` mentions `.npmrc` and `uv.toml` as the residual gap but not `env`.
