@@ -36,7 +36,7 @@ from that.
 | Area | Status | Open findings | Last inspected |
 | --- | --- | --- | --- |
 | Security | needs attention | 1 high, 3 medium, 6 low, 1 info | 2026-11-26 |
-| Reliability | minor issues | 1 medium, 8 low, 1 info | 2026-11-26 |
+| Reliability | minor issues | 1 medium, 7 low, 1 info | 2026-11-26 |
 | Architecture | minor issues | 3 medium, 1 low | 2026-11-26 |
 | Code quality | minor issues | 3 low, 1 info | 2026-11-26 |
 | Testing | minor issues | 4 low, 1 info | 2026-11-26 |
@@ -61,7 +61,7 @@ findings are grouped at the end. Fixed and wontfix findings are listed in each a
 | ARCH-004 | medium | Two `ParameterStore` implementations | M | open | decide |
 | ARCH-005 | medium | Three hand-rolled GitHub REST clients | M | open | decide |
 | SEC-008, 009, 011, 012, 015, 020 | low | OIDC trust breadth, first-come `register`, unverified approval summary, symlink writes, install scripts and MCP token scope, name-prefix IAM scoping | S-M | open | fix or decide |
-| REL-009, 011, 013, REL-015..019 | low | Small races, unbounded reads and loops, no alarms | S-M | open | fix |
+| REL-009, 013, REL-015..019 | low | Small races, unbounded reads and loops, no alarms | S-M | open | fix |
 | ARCH-008, CODE-006, 008, 009 | low | Bundle check by hand, duplicated shapes and literals, type holes | S | open | fix |
 | TEST-008..011 | low | Scripted chats, Docker for every run, local harnesses | S-M | open | fix |
 | DOCS-011 | low | `AGENTS.md` repeats rules and is hard to navigate | M | open | fix |
@@ -481,7 +481,11 @@ nothing alerts the operator.
 #### REL-011: Non-atomic read-modify-write on two counters
 
 - **Severity / confidence / effort:** low / confirmed / S
-- **Status:** open (first seen 2026-11-26)
+- **Status:** wontfix for now 2026-11-28 (first seen 2026-11-26): the maintainer accepted both
+  counters as they are. A lost claim-failure increment under concurrent wrong-code attempts lets
+  about one extra guess through against a 5-attempt limit on a high-entropy code, and the approver
+  cap is acceptable as is. The clean fix is an atomic increment on `StateAdapter`, upstream (tracked
+  separately).
 - **Evidence:**
   - the approver cap: `src/lambda/access-decisions.ts:161-167` and
     `src/lambda/approver-commands.ts:191-192, 226`;

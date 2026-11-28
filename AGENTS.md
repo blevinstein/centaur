@@ -138,6 +138,7 @@
   connected adapters (a failed connect is dropped so the next request retries). `Chat` calls
   `connect()` on the same instance again, which is a no-op. Tests that need the adapter contract
   (calls reject before `connect()`) use `test/helpers/strict-state.ts`.
+- `StateAdapter` has no atomic increment, so a counter is a read-modify-write on `get`/`set`. Don't build one on `appendToList`: the DynamoDB adapter's `delete()` does not clear list rows and list entry rows carry no TTL.
 - `yarn verify` runs lint, typecheck, build, `bundle:lambda` and test; run it on the rebased tree
   before a merge.
 - `register` parses only `bot` and `platforms` of a consumer's config in the Lambda
