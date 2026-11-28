@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { PARTICIPANTS_MAX, READ_CHANNEL_DEFAULT, SNIPPET_MAX } from "../src/lambda/chat-context.js";
-import { LIST_THREADS_MAX, MESSAGE_TEXT_MAX, READ_CHANNEL_MAX } from "../src/poster-contract.js";
+import {
+  LIST_THREADS_MAX,
+  MESSAGE_TEXT_MAX,
+  READ_CHANNEL_MAX,
+  READ_MAX_MESSAGES,
+} from "../src/poster-contract.js";
 import {
   contextMessage,
   contextSetup,
@@ -490,6 +495,26 @@ describe("poster read visibleOnly", () => {
       expect(ids(result)).toEqual(["m1", "m4"]);
     },
   );
+
+  it("counts only visible messages toward the cap and keeps the newest", async () => {
+    const stranger = transcriptMessage({ id: "s", userId: STRANGER, userName: "stranger" });
+    const enrolled = Array.from({ length: READ_MAX_MESSAGES + 1 }, (_, index) =>
+      transcriptMessage({ id: `e${index}`, userId: ENROLLED_USER, userName: "pat" }),
+    );
+    const { poster } = await contextSetup({ transcript: [...enrolled, stranger] });
+
+    const result = await poster({
+      operation: "read",
+      token: "jwt",
+      bot: "garden",
+      threadId: GARDEN_THREAD,
+      visibleOnly: true,
+    });
+
+    expect(ids(result)[0]).toBe("e1");
+    expect(ids(result)).toHaveLength(READ_MAX_MESSAGES);
+    expect(result).toHaveProperty("truncated", true);
+  });
 
   it("refuses a thread of a chat that is not approved", async () => {
     const { poster, thread } = await contextSetup({ transcript: TRANSCRIPT });

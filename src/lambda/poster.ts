@@ -12,6 +12,7 @@ import {
   listThreadsRequestSchema,
   mcpApprovalsRequestSchema,
   outboundFilesSchema,
+  READ_MAX_MESSAGES,
   readChannelRequestSchema,
   searchChatRequestSchema,
   UNREACT_MAX_MESSAGES,
@@ -336,13 +337,22 @@ export async function createPoster(deps: PosterDeps) {
             return [];
           }
         };
-        const messages = [];
-        for await (const message of thread.allMessages) {
+        const newestFirst = [];
+        let truncated = false;
+        for await (const message of thread.messages) {
           if (visible && !visible(message)) continue;
-          messages.push(toChatMessage(message, await storedAttachments(message)));
+          if (newestFirst.length === READ_MAX_MESSAGES) {
+            truncated = true;
+            break;
+          }
+          newestFirst.push(toChatMessage(message, await storedAttachments(message)));
         }
         const policy = (await threadMeta.read(request.threadId))?.context;
-        return { messages, ...(policy ? { policy } : {}) };
+        return {
+          messages: newestFirst.reverse(),
+          ...(policy ? { policy } : {}),
+          ...(truncated ? { truncated: true } : {}),
+        };
       }
       case "unreact": {
         await requireCaller(request);

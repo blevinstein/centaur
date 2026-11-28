@@ -108,9 +108,11 @@ export function fakePosterChat(transcript: unknown[] = []) {
     setState: vi.fn(async (next: ThreadMetadata) => {
       Object.assign(state, next);
     }),
-    allMessages: (async function* () {
-      yield* transcript;
-    })(),
+    messages: {
+      async *[Symbol.asyncIterator]() {
+        yield* transcript.toReversed();
+      },
+    },
   };
   const channelPost = vi.fn(async () => ({ id: "sent-2", threadId: SLACK_POST_THREAD_ID }));
   const listThreads = vi.fn(async () => ({ threads: [], nextCursor: undefined }));

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BOT_CREATED_STATE, ownsMessage } from "../src/lambda/ownership.js";
+import { READ_MAX_MESSAGES } from "../src/poster-contract.js";
 import { ownershipSettings } from "./helpers/ownership-fixtures.js";
 import {
   blockedChat,
@@ -413,5 +414,40 @@ describe("poster unreact", () => {
       poster({ operation: "unreact", bot: "garden", threadId: GARDEN_THREAD, ...overrides }),
     ).rejects.toThrow();
     expect(removeReaction).not.toHaveBeenCalled();
+  });
+});
+
+describe("poster read of a long thread", () => {
+  const thread = (count: number) =>
+    Array.from({ length: count }, (_, index) => ({
+      id: `m${index + 1}`,
+      text: `message ${index + 1}`,
+      attachments: [],
+      author: { userId: "1001", userName: "maintainer", isMe: false },
+      metadata: { dateSent: new Date(Date.UTC(2026, 0, 1, 0, index)) },
+    }));
+  const read = async (count: number) => {
+    const { poster } = await posterSetup({
+      repository: GARDEN_REPOSITORY,
+      transcript: thread(count),
+    });
+    return (await poster(READ_GARDEN)) as { messages: { id: string }[]; truncated?: true };
+  };
+
+  it("returns the newest messages in order and says it left some out", async () => {
+    const result = await read(READ_MAX_MESSAGES + 3);
+
+    expect(result.truncated).toBe(true);
+    expect(result.messages).toHaveLength(READ_MAX_MESSAGES);
+    expect(result.messages[0]?.id).toBe("m4");
+    expect(result.messages.at(-1)?.id).toBe(`m${READ_MAX_MESSAGES + 3}`);
+  });
+
+  it("returns a thread of exactly the cap whole, without the flag", async () => {
+    const result = await read(READ_MAX_MESSAGES);
+
+    expect(result).not.toHaveProperty("truncated");
+    expect(result.messages).toHaveLength(READ_MAX_MESSAGES);
+    expect(result.messages[0]?.id).toBe("m1");
   });
 });

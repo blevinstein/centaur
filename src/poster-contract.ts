@@ -205,10 +205,17 @@ export const mcpApprovalsResultSchema = z.object({
 export type McpApprovalsResult = z.infer<typeof mcpApprovalsResultSchema>;
 export type McpApprovalStatus = McpApprovalsResult["servers"][string];
 
-/** The poster's `read` result; `policy` is absent for a thread with no stored context policy. */
+/** The most messages a `read` returns; a longer thread keeps its newest ones. */
+export const READ_MAX_MESSAGES = 500;
+
+/**
+ * The poster's `read` result; `policy` is absent for a thread with no stored context policy, and
+ * `truncated` is present only when older messages were left out.
+ */
 export const readResultSchema = z.object({
   messages: z.array(chatMessageSchema),
   policy: z.enum(CONTEXT_POLICIES).optional(),
+  truncated: z.literal(true).optional(),
 });
 
 /** `threadId` is present only when the request asked for it (`withThreadId`). */
