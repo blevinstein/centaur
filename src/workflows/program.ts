@@ -30,6 +30,7 @@ import {
   fetchDefaultBranch,
   resolve,
 } from "./resolve.js";
+import { safeDetail } from "./safe-error.js";
 import { auditToolCalls } from "./tool-audit.js";
 import { gateToolCall } from "./tool-gate.js";
 import { turnStateDir } from "./turn-state.js";
@@ -412,7 +413,7 @@ program.command("notify-failure").action(async () =>
 );
 
 export const runCli = (argv: string[] = process.argv.slice(2)) =>
-  program.parseAsync(argv, { from: "user" }).catch((error: Error) => {
-    console.error(`::error::${error.message.replaceAll("\n", "%0A")}`);
+  program.parseAsync(argv, { from: "user" }).catch((error: unknown) => {
+    console.error(`::error::${safeDetail(error).replaceAll("\n", "%0A")}`);
     process.exitCode = 1;
   });

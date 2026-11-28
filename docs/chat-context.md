@@ -122,7 +122,8 @@ A failed request returns `The chat request failed: <detail>` and writes `centaur
 <detail>` to the server's stderr. `<detail>` is the first line (200 characters) of a `SafeError`
 message (`src/workflows/safe-error.ts`: poster failures, the failed `aws lambda invoke` reduced to the
 CLI's first stderr line or spawn code, OIDC token errors, an unknown cursor) and otherwise only the
-error's class name, because any other message might echo chat content.
+error's class name, because any other message might echo chat content. The runner's top-level
+`::error::` annotation follows the same rule.
 
 Searching by text is available only on Slack, through `search_chat` with `chat_tools.slack_search`
 (design and live results: [chat-search.md](chat-search.md)). The poster calls Slack with the bot
