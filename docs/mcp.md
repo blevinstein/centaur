@@ -211,15 +211,16 @@ with the default branch from `GET /repos/{owner}/{repo}`). They never read the w
 because a turn can run on another branch (`workflow_dispatch`) and the agent can edit files in the
 checkout. A pull request that changes the policy therefore has no effect until it is merged.
 
-**Where it runs.** On the runner, in one shared check, before any other poster call:
+**Where it runs.** On the runner, in one shared check:
 
-- `register` (the `register` action), so registration fails early;
+- `register` (the `register` action), after the register call that binds the bot, so a config the
+  policy denies fails the step (the turn runs the same check again before it starts);
 - `prepare`, on every turn mode including pull request comment turns, so a policy change takes
   effect on the next turn without re-registering.
 
-The check reads the global layer through the poster's `get-mcp-policy` operation (it names the config's bot, which must not be bound to another repo),
-which returns the bundled file's text or `null` ([poster.md](poster.md)); it is the only poster call
-that precedes the check. The poster is invoked with IAM-authorized AWS credentials, as for `post` and
+The check reads the global layer through the poster's `get-mcp-policy` operation (it names the config's bot, which must be bound to the calling repository),
+which returns the bundled file's text or `null` ([poster.md](poster.md)); in `register` it follows the
+poster's `register` call, which binds the bot. The poster is invoked with IAM-authorized AWS credentials, as for `post` and
 `read`, so the operation carries no OIDC token. The workflows need `contents: read` on the
 `GITHUB_TOKEN` (the register action passes `github.token`, as the turn action already does).
 

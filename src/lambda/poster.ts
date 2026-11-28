@@ -274,7 +274,7 @@ export async function createPoster(deps: PosterDeps) {
       case "register":
         return register(request);
       case "get-mcp-policy":
-        await requireCaller({ ...request, allowUnbound: true });
+        await requireCaller(request);
         return { policy: (await deps.globalMcpPolicy()) ?? null };
       case "link-pull-request":
         return pullRequests.link(request);

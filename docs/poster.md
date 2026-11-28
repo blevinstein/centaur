@@ -9,7 +9,7 @@ Requests are JSON objects validated strictly (unknown keys are errors). A failur
 Lambda `FunctionError` whose payload carries the message. The runner validates each
 result against the operation's schema (`posterResultSchemas`, `src/poster-contract.ts`) and fails on a
 malformed one. Bots must be fully configured and bound
-to a repo (a connection's secrets under `bots/<bot>/platforms/<platform>/` plus `bots/<bot>/repo`) for every operation that takes a `bot`, except `get-mcp-policy`, which also accepts a bot with no binding yet (one bound to another repo is refused). `register` and `resolve-pull-request` take no `bot`.
+to a repo (a connection's secrets under `bots/<bot>/platforms/<platform>/` plus `bots/<bot>/repo`) for every operation that takes a `bot`. `register` and `resolve-pull-request` take no `bot`.
 
 | `operation` | Fields | Result |
 |---|---|---|
@@ -301,11 +301,8 @@ repo cannot act on another repo's bot.
 `post`, `unreact` and `start-thread` take the same check through an optional `token`
 (`src/lambda/caller-check.ts`): the token is verified and `bots/<bot>/repo` must equal its
 repository, so the bot is rejected when unbound or bound elsewhere. `get-mcp-policy` takes the
-same check with one difference: it takes the `bot` the config names, and a bot with no binding yet
-passes, because the `register` step reads the policy before it binds a repo's first bot. A bot bound
-to another repository is rejected. A token from any in-owner repo can therefore still read the policy
-by naming a bot that is not bound; the policy is a non-secret ceiling, and `register` lets the same
-caller claim that bot anyway.
+same check on the `bot` the config names, so an unbound bot is rejected too. The `register` step
+therefore binds the bot first and reads the policy afterwards, as the turn does.
 The workflow client
 (`createPosterClient`) mints the job's token and attaches it to these four operations; when the job
 has no OIDC grant it sends none.

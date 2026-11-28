@@ -69,16 +69,16 @@ describe("poster caller check on get-mcp-policy", () => {
     );
   });
 
-  it("serves a bot that is not bound yet, as the register step reads it", async () => {
+  it("refuses a bot that is not bound to any repository", async () => {
     const { poster } = await posterSetup({
       requirePosterToken: true,
       repository: "octo/new-repo",
       globalMcpPolicy: "permit;",
     });
 
-    await expect(poster({ ...request, bot: "unbound", token: "jwt" })).resolves.toEqual({
-      policy: "permit;",
-    });
+    await expect(poster({ ...request, bot: "unbound", token: "jwt" })).rejects.toThrow(
+      'bot "unbound" is not bound to octo/new-repo',
+    );
   });
 
   it("requires a bot", async () => {

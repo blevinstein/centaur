@@ -21,8 +21,12 @@ export async function registerRepo({
 }: RegisterDeps) {
   await assertSingleConfigStyle(workspace, root);
   const config = await readConfigText(workspace, root);
-  await enforceMcpPolicy(parseConfigOrThrow(config), mcpPolicy);
+  const parsed = parseConfigOrThrow(config);
   const token = await fetchToken();
   mask(token);
-  return poster.call({ operation: "register", token, config });
+  const registered = await poster.call({ operation: "register", token, config });
+  // The policy is read once the bot is bound to this repository: the poster refuses the read of
+  // a bot with no binding or one bound elsewhere.
+  await enforceMcpPolicy(parsed, mcpPolicy);
+  return registered;
 }

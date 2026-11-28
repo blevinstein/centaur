@@ -113,7 +113,7 @@
   repository's default branch, fetched through the GitHub API (`src/workflows/mcp-policy-check.ts`),
   never the workspace copy, because a turn can run on any branch, merged with the global
   `infra/mcp-policy.cedar` (zipped by `scripts/deploy.sh`, served by the poster's `get-mcp-policy`).
-  `prepare` and `registerRepo` run the check before any other poster call and fail closed. Keep `src/config/mcp-policy.ts` (cedar-wasm,
+  `prepare` runs the check before any other poster call, `registerRepo` right after the `register` call (`get-mcp-policy` needs a bound bot), and both fail closed. Keep `src/config/mcp-policy.ts` (cedar-wasm,
   runner-only) out of the Lambda bundle: do not re-export it from `src/config/index.ts`.
 - `CallTool` policies (`checkToolCall`, `src/config/mcp-policy.ts`) run per MCP call in the `tool-gate`
   `PreToolUse` hook (`src/workflows/tool-gate.ts`), installed by `prepare` through `--settings` (with `onFailure: "block"`, `disableAllHooks: false` and `--setting-sources user`) whenever

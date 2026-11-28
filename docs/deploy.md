@@ -25,7 +25,7 @@ format `aws cloudformation` accepts.
 | `AttachmentExpirationDays` | Days before objects under `attachments/` expire. |
 | `CodeExpirationDays` | Days before uploaded Lambda zips expire. |
 | `OidcAudience` | Audience workflows request for the OIDC token they pass to register (default `centaur`). |
-| `RequirePosterToken` | `true` or `false` (default `false`). When `true`, `post`, `unreact`, `start-thread` and `get-mcp-policy` reject a request without a valid OIDC token, and `post`, `unreact` and `start-thread` also reject a token from a repository the bot is not bound to (`get-mcp-policy` rejects only a bot bound elsewhere) (see [poster.md](poster.md#security-model)). Turn it on once every bound repo runs a workflow version that sends the token. It is on in the maintainer's deployment; the template default stays `false` so existing installs keep working. Optional. |
+| `RequirePosterToken` | `true` or `false` (default `false`). When `true`, `post`, `unreact`, `start-thread` and `get-mcp-policy` reject a request without a valid OIDC token, and every one of them also rejects a token from a repository the bot is not bound to (see [poster.md](poster.md#security-model)). Turn it on once every bound repo runs a workflow version that sends the token. It is on in the maintainer's deployment; the template default stays `false` so existing installs keep working. Optional. |
 | `LogRetentionDays` | Days to keep Lambda logs. |
 | `HistoryMaxMessages` | Newest messages kept per chat and per thread in stored history (Telegram), 1 to 5000, default 100. The state adapter reads the whole list on every append, so cost per message grows with it (see [chat-context.md](chat-context.md#what-the-platforms-can-provide)). Optional. |
 | `HistoryTtlDays` | Days a stored history list lives after its latest message, 1 to 365, default 7. Optional. |
@@ -74,6 +74,20 @@ earlier layout (`<keyPrefix><kind>:<id>`) are never read and age out through TTL
 subscription and `registry:<bot>` rows, which had none. After the first deploy on the new layout,
 rerun the register step (the `register` workflow job) for each bot to rewrite its `respond_to` entry; thread state, history and
 pull request links of existing conversations start empty.
+
+### Deploy order for the bound-bot check on `get-mcp-policy`
+
+The runner (the actions at `@main`) calls `register` and then `get-mcp-policy`; the Lambda refuses
+`get-mcp-policy` for a bot with no binding. Merge the runner change first and deploy the Lambda
+after it:
+
+| | Old runner (reads the policy, then registers) | New runner (registers, then reads the policy) |
+| --- | --- | --- |
+| Old Lambda (serves an unbound bot) | works; the unbound read stays possible | works; the runner no longer makes an unbound read |
+| New Lambda (refuses an unbound bot) | a bound bot registers; a bot's first registration fails with `is not bound` | works |
+
+A consumer pinned to a pre-change runner fails only on a bot's first registration, until it moves
+to the new runner.
 
 ## Cost allocation tag
 

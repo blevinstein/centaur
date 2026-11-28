@@ -168,20 +168,27 @@ describe("registerRepo with servers", () => {
     return { aws, run };
   };
 
-  it("blocks before the poster call and before requesting a token", async () => {
+  it("fails after registering when no policy permits the servers", async () => {
     const { aws, run } = await setup(fakePolicyGitHub().deps);
 
     await expect(run()).rejects.toThrow(
       /mcp_servers\.linear: no global operator policy and no \.centaur\/mcp-policy\.cedar/,
     );
-    expect(aws.requests).toEqual([]);
+    expect(aws.requests.map((request) => request.operation)).toEqual(["register"]);
   });
 
-  it("registers when the default branch policy permits the servers", async () => {
-    const { aws, run } = await setup(fakePolicyGitHub({ policy: PERMIT_ANY_REMOTE }).deps);
+  it("reads the global policy only after register has bound the bot", async () => {
+    const policy = fakePolicyGitHub({ policy: PERMIT_ANY_REMOTE });
+    const { aws, run } = await setup(policy.deps);
+    const registeredBeforeRead: string[] = [];
+    vi.mocked(policy.deps.poster.call).mockImplementationOnce(async () => {
+      registeredBeforeRead.push(...aws.requests.map((request) => request.operation));
+      return { policy: null } as never;
+    });
 
     await run();
 
+    expect(registeredBeforeRead).toEqual(["register"]);
     expect(aws.requests.map((request) => request.operation)).toEqual(["register"]);
   });
 
