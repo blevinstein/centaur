@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from "vitest";
 import { finish, notifyFailure } from "../src/workflows/finish.js";
 import { prepare } from "../src/workflows/prepare.js";
 import { REPLY_MARKER } from "../src/workflows/resolve.js";
-import { readTurnState } from "../src/workflows/turn-state.js";
 import { failingStore, setup } from "./helpers/turn-fixtures.js";
 import { configText, message, THREAD } from "./helpers/workflow-fixtures.js";
 
@@ -94,22 +93,18 @@ describe("finish failing after the reply", () => {
     return { ...turn, run };
   };
 
-  it("fails the step when the marker cannot be written, after posting the reply once", async () => {
+  it("warns and finishes when the marker cannot be written, after posting the reply once", async () => {
     const turn = await replyOnce({ failing: "writeMarker" });
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
 
-    await expect(turn.run()).rejects.toThrow("s3 down");
+    await turn.run();
 
+    expect(warn).toHaveBeenCalledWith(
+      "::warning::could not advance the last-processed marker (Error)",
+    );
     expect(operations(turn.aws, "post")).toHaveLength(1);
-    expect((await readTurnState(turn.stateDir)).replied).toBe(true);
-    await notifyFailure({
-      stateDir: turn.stateDir,
-      poster: turn.aws.poster,
-      runUrl: RUN_URL,
-    });
-    expect(operations(turn.aws, "post").at(-1)).toMatchObject({
-      text: expect.stringContaining("I replied, but could not finish recording"),
-    });
     expect(operations(turn.aws, "unreact")).toHaveLength(1);
+    warn.mockRestore();
   });
 
   it("warns and finishes when only the session cannot be saved", async () => {

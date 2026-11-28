@@ -536,7 +536,7 @@ export async function finish(deps: FinishDeps) {
     suspended = await suspendForApprovals(deps, state, result, clearReactionsOnce);
     const marker = suspended ? state.suspendMarker : state.marker;
     if (marker && (state.markerThreadId ?? threadId) === threadId) {
-      await store.writeMarker(marker);
+      await bestEffort("advance the last-processed marker", () => store.writeMarker(marker));
     }
     const { sessionId } = result;
     if (state.policy === "resume" && sessionId) {

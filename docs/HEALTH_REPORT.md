@@ -57,7 +57,7 @@ findings are grouped at the end. Fixed and wontfix findings are listed in each a
 | SEC-017 | medium | MCP `pinned` check and policy ignore a server's `env` | S | open | fix |
 | SEC-018 | medium | Deploy job runs install scripts while the deploy role's OIDC token is available | S | open | fix |
 | CI-002 | medium | `main` ruleset has no required status check | S | in-progress | decide |
-| REL-006 | medium | `finish` writes the processed marker after posting the reply, unguarded | S | partly done | fix |
+| REL-006 | medium | `finish` writes the processed marker after posting the reply, unguarded | S | fixed | fix |
 | SEC-007 | medium | Inspection role is broader than read-only inspection needs | S | open (documented) | decide |
 | SEC-006 | medium | Post-agent git steps trust agent-writable state | S | open | fix |
 | SEC-019 | medium | Tool-gate policy, hook settings and entry script are agent-writable (suspicion) | S | open | investigate |
@@ -437,13 +437,12 @@ nothing alerts the operator.
 #### REL-006: `finish` can post the reply and then fail
 
 - **Severity / confidence / effort:** medium / confirmed / S
-- **Status:** partly done (first seen 2026-11-26; `ee4bf69`, verified 2026-11-26)
-- **Evidence:** `src/workflows/finish.ts:493-510`. The session save is now best effort, and the
-  turn state records `replied`, so the failure notice says "I replied, but could not finish
-  recording that turn" (`finish.ts:561`). The marker write (`finish.ts:502`) still comes after the
-  reply and is unguarded.
-- **Impact:** if the marker write fails, the next turn answers the same messages again.
-- **Recommendation:** write the marker before delivering, or make that write best effort too.
+- **Status:** fixed (first seen 2026-11-26; fixed in the commit that made the marker write best effort, verified 2026-11-28)
+- **Evidence:** `src/workflows/finish.ts` writes the marker through `bestEffort` after the reply, like
+  the session save. Writing it before delivery was rejected: a failed delivery behind an advanced
+  marker would lose the reply for good.
+- **Impact:** a failed marker write now logs a warning, and the next turn may answer the same
+  messages again, which costs a duplicate answer and not a lost one.
 
 #### REL-007: An aborted access request blocks its subject for 7 days
 
