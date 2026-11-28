@@ -1,4 +1,5 @@
 import type { Logger, StateAdapter } from "chat";
+import { joinMcpApprovalKey } from "../config/mcp-fingerprint.js";
 import type {
   McpApprovalStatus,
   McpApprovalsRequest,
@@ -80,7 +81,7 @@ export function createMcpApprovals({ params, oidc, open, openBotState, logger }:
       ) {
         return "approved";
       }
-      return (await store.isDenied("mcp", `${server.name}:${server.fingerprint}`))
+      return (await store.isDenied("mcp", joinMcpApprovalKey(server.name, server.fingerprint)))
         ? "denied"
         : undefined;
     };
@@ -89,7 +90,7 @@ export function createMcpApprovals({ params, oidc, open, openBotState, logger }:
     const statusOf = async (
       server: McpApprovalsRequest["servers"][number],
     ): Promise<McpApprovalStatus> => {
-      const subjectId = `${server.name}:${server.fingerprint}`;
+      const subjectId = joinMcpApprovalKey(server.name, server.fingerprint);
       const decided = await decisionOf(server);
       if (decided) {
         resume ||= Boolean(suspend);

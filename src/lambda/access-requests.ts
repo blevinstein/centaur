@@ -1,4 +1,6 @@
 import type { Logger, Message, Thread } from "chat";
+import { chatIdOf } from "../config/index.js";
+import { joinMcpApprovalKey } from "../config/mcp-fingerprint.js";
 import type { AccessKind } from "./access-entries.js";
 import {
   type AccessRequest,
@@ -158,7 +160,7 @@ export function createAccessRequester(deps: AccessRequesterDeps): AccessRequeste
     const adminId = await lookupAdminId(params, bot.platform);
     if (!adminId) return false;
 
-    const chatId = thread.channelId.slice(bot.platform.length + 1);
+    const chatId = chatIdOf(thread.channelId);
     const requesterId = message.author.userId;
     const requesterName = oneLine(message.author.fullName || message.author.userName);
     const subjectIdOf = (kind: AccessKind) => (kind === "chat" ? chatId : requesterId);
@@ -236,7 +238,7 @@ export function createMcpApprovalRequester(deps: AccessRequesterDeps): McpApprov
     const oneLineSummary = oneLine(summary, SUMMARY_MAX);
     return raise(adminId, {
       kind: "mcp",
-      subjectId: `${name}:${fingerprint}`,
+      subjectId: joinMcpApprovalKey(name, fingerprint),
       describe: async () => ({
         fields: {
           subjectName: name,

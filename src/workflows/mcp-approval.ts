@@ -1,4 +1,5 @@
 import type { CentaurConfig, McpServer, SecretRef } from "../config/index.js";
+import { parseMcpApprovalKey } from "../config/mcp-fingerprint.js";
 import type { McpApproval } from "../config/mcp-policy.js";
 import { mcpToolMatchesServer } from "../config/schema.js";
 import { MCP_SUMMARY_MAX, type McpApprovalStatus } from "../poster-contract.js";
@@ -72,7 +73,7 @@ export function describeMcpApproval(name: string, server: McpServer, allowedTool
 const approvalServers = (config: CentaurConfig, approvals: McpApproval[]): ApprovalServer[] =>
   approvals.map(({ name, key }) => ({
     name,
-    fingerprint: key.slice(name.length + 1),
+    fingerprint: parseMcpApprovalKey(key).fingerprint,
     summary: describeMcpApproval(name, config.mcp_servers[name] as McpServer, config.allowed_tools),
   }));
 

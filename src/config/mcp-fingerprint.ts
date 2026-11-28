@@ -8,6 +8,15 @@ const sortKeys = (_key: string, value: unknown): unknown =>
     ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
     : value;
 
+/** `<name>:<fingerprint>`, the key an approval is stored and decided under. */
+export const joinMcpApprovalKey = (name: string, fingerprint: string) => `${name}:${fingerprint}`;
+
+/** Splits an approval key at its last colon. */
+export const parseMcpApprovalKey = (key: string) => {
+  const split = key.lastIndexOf(":");
+  return { name: key.slice(0, split), fingerprint: key.slice(split + 1) };
+};
+
 /**
  * The key an approval is stored under: `<name>:<fingerprint>`. The fingerprint hashes everything that
  * decides what the server runs and can reach: transport, url, command, args, the plain values and
@@ -28,5 +37,5 @@ export function mcpApprovalKey(name: string, server: McpServer, allowedTools: st
     sortKeys,
   );
   const fingerprint = createHash("sha256").update(canonical).digest("hex");
-  return `${name}:${fingerprint.slice(0, FINGERPRINT_LENGTH)}`;
+  return joinMcpApprovalKey(name, fingerprint.slice(0, FINGERPRINT_LENGTH));
 }

@@ -38,7 +38,7 @@ from that.
 | Security | needs attention | 1 high, 3 medium, 6 low, 1 info | 2026-11-26 |
 | Reliability | minor issues | 1 medium, 8 low, 1 info | 2026-11-26 |
 | Architecture | minor issues | 3 medium, 1 low | 2026-11-26 |
-| Code quality | minor issues | 6 low, 1 info | 2026-11-26 |
+| Code quality | minor issues | 4 low, 1 info | 2026-11-26 |
 | Testing | minor issues | 4 low, 1 info | 2026-11-26 |
 | Build & CI | minor issues | 1 medium, 4 low, 1 info | 2026-11-26 |
 | Dependencies | healthy | 3 info | 2026-11-26 |
@@ -62,7 +62,7 @@ findings are grouped at the end. Fixed and wontfix findings are listed in each a
 | ARCH-005 | medium | Three hand-rolled GitHub REST clients | M | open | decide |
 | SEC-008, 009, 011, 012, 015, 020 | low | OIDC trust breadth, first-come `register`, unverified approval summary, symlink writes, install scripts and MCP token scope, name-prefix IAM scoping | S-M | open | fix or decide |
 | REL-009, 011, 013, REL-015..019 | low | Small races, unbounded reads and loops, no alarms | S-M | open | fix |
-| ARCH-008, CODE-003, 004, 006..009 | low | Bundle check by hand, duplicated shapes and literals, type holes | S | open | fix |
+| ARCH-008, CODE-006..009 | low | Bundle check by hand, duplicated shapes and literals, type holes | S | open | fix |
 | TEST-008..011 | low | Scripted chats, Docker for every run, local harnesses | S-M | open | fix |
 | DOCS-008, 009, 011..014 | low | Doc gaps and stale references, `AGENTS.md` duplication | S | open | fix |
 | CI-005, 006, 011 | low | Rollback zip expiry, no tags, redeploy of older commits | S | open | fix |
@@ -695,7 +695,7 @@ Most `AGENTS.md` "update N places" rules can be traced to ARCH-004 and 007 (ARCH
 #### CODE-003: Channel and thread IDs are composed by hand
 
 - **Severity / confidence / effort:** low / confirmed / S
-- **Status:** open (first seen 2026-11-26)
+- **Status:** fixed 2026-11-28 (first seen 2026-11-26)
 - **Evidence:**
   - `channelId.slice(bot.platform.length + 1)` in four files;
   - `` `${bot.platform}:${chatId}` `` in two;
@@ -705,7 +705,7 @@ Most `AGENTS.md` "update N places" rules can be traced to ARCH-004 and 007 (ARCH
 #### CODE-004: MCP approval key re-encoded outside `mcpApprovalKey`
 
 - **Severity / confidence / effort:** low / confirmed / S
-- **Status:** open (first seen 2026-11-26)
+- **Status:** fixed 2026-11-28 (first seen 2026-11-26)
 - **Evidence:**
   - encoded again in `src/lambda/access-requests.ts:239`;
   - decoded in two different ways, in `src/workflows/mcp-approval.ts:74` and `connection-paths.ts`.

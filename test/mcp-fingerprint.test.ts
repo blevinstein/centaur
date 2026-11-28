@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { mcpApprovalKey } from "../src/config/mcp-fingerprint.js";
+import {
+  joinMcpApprovalKey,
+  mcpApprovalKey,
+  parseMcpApprovalKey,
+} from "../src/config/mcp-fingerprint.js";
 import { mcpServersFrom } from "./helpers/config-fixtures.js";
 import { LOCAL_SERVER_VARIANTS, REMOTE_SERVER_VARIANTS } from "./helpers/mcp-policy-fixtures.js";
 
@@ -57,5 +61,25 @@ describe.each([
     expect(keyFor(variants.base, name, tools)).toBe(
       keyFor(variants.base, name, [...tools].reverse()),
     );
+  });
+});
+
+describe("parseMcpApprovalKey", () => {
+  it.each([
+    ["linear", "0123456789abcdef"],
+    ["docs:search", "fedcba9876543210"],
+    ["céline-é", "0123456789abcdef"],
+  ])("inverts joinMcpApprovalKey for %s", (name, fingerprint) => {
+    expect(parseMcpApprovalKey(joinMcpApprovalKey(name, fingerprint))).toEqual({
+      name,
+      fingerprint,
+    });
+  });
+
+  it("inverts a derived key", () => {
+    const key = keyFor(REMOTE_SERVER_VARIANTS.base, "linear");
+    const { name, fingerprint } = parseMcpApprovalKey(key);
+    expect(name).toBe("linear");
+    expect(joinMcpApprovalKey(name, fingerprint)).toBe(key);
   });
 });

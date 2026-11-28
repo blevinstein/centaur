@@ -76,9 +76,3 @@ export const mcpApprovalParameter = (bot: string, name: string, fingerprint: str
 /** The stored value of an approval: when it was decided and by whom. */
 export const mcpApprovalRecord = (approver: string) =>
   JSON.stringify({ at: new Date().toISOString(), approver });
-
-/** Splits an approval subject `<name>:<fingerprint>` at its last colon. */
-export const parseMcpApprovalKey = (subjectId: string) => {
-  const split = subjectId.lastIndexOf(":");
-  return { name: subjectId.slice(0, split), fingerprint: subjectId.slice(split + 1) };
-};

@@ -20,6 +20,8 @@ export {
   CONTEXT_POLICIES,
   type ContextPolicy,
   centaurConfigSchema,
+  channelIdOf,
+  chatIdOf,
   declaredPlatforms,
   isRepoRelativePath,
   type McpServer,

@@ -1,6 +1,6 @@
 import type { Logger, Message, StateAdapter } from "chat";
 import type { z } from "zod";
-import type { Platform } from "../config/index.js";
+import { channelIdOf, chatIdOf, type Platform } from "../config/index.js";
 import {
   type ChannelMessage,
   type ChatMessage,
@@ -244,7 +244,7 @@ export function createChatContext({
     await requireBound(params, oidc, request.token, request.bot);
     const { bot, chat, state } = await openThreadChat(request.bot, request.threadId);
     const access = await requireApprovedChat(bot, request.chatId);
-    const channelId = `${bot.platform}:${request.chatId}`;
+    const channelId = channelIdOf(bot.platform, request.chatId);
     if (chat.thread(request.threadId).channelId !== channelId) {
       throw new Error(`chat ${request.chatId} is not the chat of the dispatched thread`);
     }
@@ -284,7 +284,7 @@ export function createChatContext({
     async visibleInThread(botName: string, threadId: string): Promise<Visible> {
       const { bot, chat } = await openThreadChat(botName, threadId);
       const channelId = chat.thread(threadId).channelId;
-      const access = await requireApprovedChat(bot, channelId.slice(bot.platform.length + 1));
+      const access = await requireApprovedChat(bot, chatIdOf(channelId));
       return visibleTo(access, false);
     },
     async listThreads(request: z.output<typeof listThreadsRequestSchema>) {

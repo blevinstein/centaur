@@ -112,7 +112,7 @@
   the repo layer's server and tool literals are linted against `mcp_servers` and `allowed_tools`
   (`src/config/mcp-policy-lint.ts`). A forbid must name its action (`== Action::"UseServer"`).
 - The MCP approval key `<name>:<fingerprint>` is derived only by `mcpApprovalKey`
-  (`src/config/mcp-fingerprint.ts`); `checkRepositoryMcpPolicy` returns `{ issues, approvals }` (plus the layers and lint warnings) and only
+  (`src/config/mcp-fingerprint.ts`, which also holds `joinMcpApprovalKey` and `parseMcpApprovalKey`); `checkRepositoryMcpPolicy` returns `{ issues, approvals }` (plus the layers and lint warnings) and only
   `issues` fail a turn or registration.
 - `PrepareDeps.env` carries the secrets named in `mcp_servers`; `prepare` fails before any poster
   call if one is unset. Tests that need git use `test/helpers/git-fixtures.ts`.

@@ -1,7 +1,7 @@
 import type { Message } from "chat";
 import { vi } from "vitest";
 import type { ChatAccess } from "../../src/cli/chat-access.js";
-import type { Platform } from "../../src/config/index.js";
+import { chatIdOf, type Platform } from "../../src/config/index.js";
 import { approvedParameter, repoParameter } from "../../src/lambda/connection-paths.js";
 import type { PosterChat } from "../../src/lambda/poster.js";
 import type { FakeParameterStore } from "./fake-parameter-store.js";
@@ -98,7 +98,7 @@ export function fakeChatAccess({
         history: {
           thread: {
             async *collect(channelId: string) {
-              yield* [...(history[channelId.slice(bot.platform.length + 1)] ?? [])].reverse();
+              yield* [...(history[chatIdOf(channelId)] ?? [])].reverse();
             },
           },
         },

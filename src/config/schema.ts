@@ -386,7 +386,13 @@ export function platformSettings(
 
 /** A thread ID in the adapters' format: `telegram:<chat>:<topic>`, `slack:<channel>:<thread ts>`. */
 export const buildThreadId = (platform: Platform, chatId: string, topicId: string) =>
-  `${platform}:${chatId}:${topicId}`;
+  `${channelIdOf(platform, chatId)}:${topicId}`;
+
+/** The adapters' channel ID: `<platform>:<chat>`, the prefix of every thread ID in that chat. */
+export const channelIdOf = (platform: Platform, chatId: string) => `${platform}:${chatId}`;
+
+/** The chat of a channel ID or thread ID: its second `:`-separated segment. */
+export const chatIdOf = (id: string) => id.split(":")[1] ?? "";
 
 /** The platform of a thread ID, which the adapter prefixes (`telegram:<chat>`, `slack:<channel>:<ts>`). */
 export function threadPlatform(threadId: string): Platform {

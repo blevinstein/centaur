@@ -1,3 +1,4 @@
+import { chatIdOf } from "../config/index.js";
 import type { ChatMessage } from "../poster-contract.js";
 import { MESSAGE_TEXT_MAX } from "../poster-contract.js";
 import { clip } from "../text.js";
@@ -14,9 +15,9 @@ export interface PosterChatTarget {
   threadId: string;
 }
 
-/** Thread IDs are `<platform>:<chat>:<thread>`; the poster re-derives the chat and rejects a mismatch. */
+/** The poster re-derives the chat from the thread ID and rejects a mismatch. */
 export const chatIdOfThread = (threadId: string) => {
-  const chatId = threadId.split(":")[1];
+  const chatId = chatIdOf(threadId);
   if (!chatId) throw new SafeError("the thread ID has no chat");
   return chatId;
 };

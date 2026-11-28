@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { chatIdOf } from "../src/config/index.js";
 import {
   approvedChat,
   GARDEN_REPOSITORY,
@@ -22,7 +23,6 @@ const twoConnections = () =>
 
 const GARDEN_TOKENS = { telegram: "tg-token", slack: "xoxb-garden" } as const;
 
-const chatIdOf = (threadId: string) => threadId.split(":")[1] as string;
 const READ_OPERATION = { operation: "read", token: "jwt", bot: "garden" } as const;
 
 const threadOperations = (threadId: string) => ({

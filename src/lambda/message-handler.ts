@@ -1,4 +1,5 @@
 import { emoji, type Logger, type Message, type Thread } from "chat";
+import { chatIdOf } from "../config/index.js";
 import { buildDispatchPayload } from "../dispatch-payload.js";
 import type { AccessResolver } from "./access.js";
 import type { AccessKind } from "./access-entries.js";
@@ -98,7 +99,7 @@ export function createMessageHandler({
     }
 
     const access = await resolveAccess();
-    const chatId = thread.channelId.slice(bot.platform.length + 1);
+    const chatId = chatIdOf(thread.channelId);
     const userId = message.author.userId;
     const addressed = isAddressed(thread, message);
     if ((!thread.isDM && access.blockedChatIds.has(chatId)) || access.blockedUserIds.has(userId)) {

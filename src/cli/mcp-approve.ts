@@ -1,8 +1,8 @@
 import { readFile } from "node:fs/promises";
 import type { CentaurConfig, McpServer } from "../config/index.js";
+import { parseMcpApprovalKey } from "../config/mcp-fingerprint.js";
 import { describeServer } from "../config/mcp-policy.js";
 import { mcpToolMatchesServer } from "../config/schema.js";
-import { parseMcpApprovalKey } from "../lambda/connection-paths.js";
 import { fetchDefaultBranchConfig } from "../workflows/default-branch-file.js";
 import { checkRepositoryMcpPolicy } from "../workflows/mcp-policy-check.js";
 import type { GitHubRequester } from "../workflows/resolve.js";

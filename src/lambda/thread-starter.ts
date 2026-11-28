@@ -1,5 +1,11 @@
 import type { Logger, StateAdapter } from "chat";
-import { buildThreadId, type Platform, type ThreadMode, threadPlatform } from "../config/index.js";
+import {
+  buildThreadId,
+  chatIdOf,
+  type Platform,
+  type ThreadMode,
+  threadPlatform,
+} from "../config/index.js";
 import { firstLine } from "../text.js";
 import { createAccessResolver } from "./access.js";
 import { postInThread } from "./channel-history.js";
@@ -191,7 +197,7 @@ export function createThreadStarter({
 
     if (request.destination === undefined) {
       const origin = chat.thread(request.fromThreadId as string);
-      const chatId = origin.channelId.slice(bot.platform.length + 1);
+      const chatId = chatIdOf(origin.channelId);
       if (!origin.isDM) await requireApprovedChat(bot, chatId);
       return { threadId: await open(chatId, "the chat of this thread") };
     }

@@ -46,7 +46,7 @@ bot (access stays admin-approved, per connection).
 | SSM (`src/lambda/registry.ts`, `src/cli/registry.ts`) | `bots/<bot>/platform`, `token`, `webhook-secret` or `signing-secret`; `Bot` has one `platform`. `centaur bot add` refuses an existing name. |
 | Access (`src/lambda/access.ts`, `access-entries.ts`) | `bots/<bot>/approved-chats/<id>`, `approved-users/<id>`, `blocked/...` have no platform; the admin is looked up by `bot.platform`. |
 | Receiver (`src/lambda/receiver.ts`, `chat.ts`) | One `Chat` per bot with one adapter, `chat.webhooks[bot.platform]`, one route `/<platform>/<bot>`, `ADMIN_CHANNELS[bot.platform]`. |
-| Message handling (`message-handler.ts`, `access-requests.ts`, `admin-claims.ts`, `ownership.ts`) | `bot.platform` slices chat IDs from `channelId`, picks the admin, and decides thread-scoped ownership. |
+| Message handling (`message-handler.ts`, `access-requests.ts`, `admin-claims.ts`, `ownership.ts`) | `chatIdOf` reads the chat from `channelId`, picks the admin, and decides thread-scoped ownership. |
 | Registry entry | State `registry:<bot>` holds one `{respond_to}`. |
 | `register` (`src/lambda/register.ts`) | Requires `secrets.platform === config.platform`; sets one webhook for Telegram. |
 | Poster (`src/lambda/poster.ts`) | `loadBot(name)` returns one platform; `THREAD_OPENERS[bot.platform]`; `start-thread` takes a chat name. |

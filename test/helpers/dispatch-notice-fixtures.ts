@@ -1,5 +1,6 @@
 import { createMemoryState } from "@chat-adapter/state-memory";
 import { vi } from "vitest";
+import { channelIdOf } from "../../src/config/index.js";
 import { adminParameter } from "../../src/lambda/access-entries.js";
 import { ADMIN_CHANNELS } from "../../src/lambda/admin-channel.js";
 import {
@@ -49,7 +50,7 @@ export async function noticeHarness({
   const messenger = {
     openDM: vi.fn(async (userId: string) => {
       if (dmFails) throw new Error("chat not found");
-      return { channelId: `${bot.platform}:${userId}`, post };
+      return { channelId: channelIdOf(bot.platform, userId), post };
     }),
   };
   const logger = fakeLogger();

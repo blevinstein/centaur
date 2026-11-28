@@ -1,4 +1,5 @@
 import type { Logger, ReactionEvent, SlashCommandEvent } from "chat";
+import { parseMcpApprovalKey } from "../config/mcp-fingerprint.js";
 import { type AccessKind, encodeEntry } from "./access-entries.js";
 import {
   type AccessRequest,
@@ -22,7 +23,6 @@ import {
   blockedParameter,
   mcpApprovalParameter,
   mcpApprovalRecord,
-  parseMcpApprovalKey,
 } from "./connection-paths.js";
 import { recordDestination, slugName } from "./destinations.js";
 import type { RepositoryDispatcher } from "./github.js";

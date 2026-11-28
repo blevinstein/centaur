@@ -1,5 +1,5 @@
 import type { Message } from "chat";
-import type { Platform } from "../config/index.js";
+import { channelIdOf, type Platform } from "../config/index.js";
 import { createAccessResolver } from "../lambda/access.js";
 import { readChannelMessages, type Scan, toScanned, visibleTo } from "../lambda/chat-context.js";
 import { STATE_TABLE_PARAMETER } from "../lambda/parameters.js";
@@ -157,7 +157,7 @@ export async function readTail(
     return false;
   };
   for (const chatId of access.chatIds) {
-    const channelId = `${platform}:${chatId}`;
+    const channelId = channelIdOf(platform, chatId);
     try {
       const { found, scan } = await readChannelMessages(platform, {
         chat,
