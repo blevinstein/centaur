@@ -87,10 +87,7 @@ const NPX_FLAGS: FlagTable = {
   "--no-fund": "bool",
 };
 
-type ParsedLauncherArgs = {
-  flagValues: Map<string, string[]>;
-  positional: string | undefined;
-};
+type ParsedLauncherArgs = { flagValues: Map<string, string[]>; positional: string | undefined };
 
 // Arguments after the first positional belong to the launched tool. Undefined when a flag is
 // unknown, lacks its value or takes one it cannot take.
@@ -274,11 +271,7 @@ function authorize(
   ) as [Evaluation, Evaluation];
   const denial =
     [pending, approved].find(({ final }) => final) ?? (approved.allowed ? undefined : approved);
-  if (denial)
-    return {
-      kind: "deny",
-      message: denial.message ?? "not permitted by any policy",
-    };
+  if (denial) return { kind: "deny", message: denial.message ?? "not permitted by any policy" };
   return pending.allowed ? { kind: "allow" } : { kind: "approval-required" };
 }
 
