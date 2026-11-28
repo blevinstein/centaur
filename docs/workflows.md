@@ -662,6 +662,11 @@ could not be sent, never which. The remaining files are base64-encoded into the 
 request (see [poster](poster.md)); the limits live in `src/poster-contract.ts`. A turn that opens a
 new thread, or answers a pull request, never attaches files.
 
+On Slack the upload needs the `files:write` scope, which apps created from an older manifest lack: add
+it and reinstall the app ([onboarding](onboarding.md#slack-personal-projects)). The text is posted
+first, so when the upload fails (a missing scope, a platform error) the reply still arrives, followed
+by a short note naming the files that could not be attached, and the turn does not fail.
+
 The schema also accepts optional `pr_title` and `pr_body`, which the prompt tells the agent to set
 when it edits files. `pr-details` treats them as untrusted: the title is flattened to one line and
 cut to 100 characters, the body is cut to 4000 characters, control characters are removed, and both

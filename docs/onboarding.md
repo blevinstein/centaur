@@ -233,7 +233,7 @@ Each bot, and so each repo, gets its own Slack app, mirroring Telegram.
 
 The manifest requests only what the receiver uses: message and mention events plus the matching
 `*:history` and `*:read` scopes, `chat:write`, `reactions:write` for the 👀 progress reaction,
-`files:read` for attachments, `users:read` for display names, and, for access requests,
+`files:read` for attachments, `files:write` only for [outbound attachments](workflows.md#reply-files) (`attachments.outbound`), `users:read` for display names, and, for access requests,
 `reaction_added` with `reactions:read` (the admin's 👍/👎 arrive as `+1` and `-1`) and `im:write`
 (opens the DM to the admin). `app_home` enables the writable Messages tab, which the admin claim
 and access requests need, and disables the Home tab. Interactivity and slash commands are not used, so none are
@@ -252,6 +252,10 @@ settings), then reinstall the app to the workspace; Slack adds scopes to the exi
 reinstall, so the bot token should stay valid (unverified here; if Slack issues a new one, update
 it with `centaur bot add`). To see which scopes the installed token has, call `auth.test` with the
 bot token and read the `x-oauth-scopes` response header (every Web API response carries it).
+
+An app created before `attachments.outbound` existed has no `files:write`: add it and reinstall before
+enabling the option. Without it the reply text still posts, the file upload fails with `missing_scope`,
+and the thread gets a note that the file could not be attached ([Reply files](workflows.md#reply-files)).
 
 Slack decisions are reactions only; there is no `/approve` text fallback on Slack. Slack rejects a
 message that starts with `/` as an unknown command, so the thread commands `/new`, `/resume` and

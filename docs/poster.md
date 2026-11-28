@@ -389,6 +389,10 @@ media group for several files (images arrive as documents, not compressed photos
 `messageId` and the chat history record are the text message's. The runner's `finish` decides which workspace files qualify
 ([Reply files](workflows.md#reply-files)); `start-thread` takes no files.
 
+The text is already posted when the files go up, so a failed upload (for example Slack `missing_scope`
+when the app lacks `files:write`) is logged as a warning and followed by a one-line note in the thread
+naming the files; `post` still succeeds.
+
 ## Attachments
 
 When an enrolled sender's message carries images (JPEG, PNG, GIF or WebP; a Telegram photo or an

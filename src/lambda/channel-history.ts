@@ -1,4 +1,4 @@
-import { type FileUpload, type Logger, Message } from "chat";
+import { type FileUpload, type Logger, Message, type Thread } from "chat";
 import type { PosterChat } from "./poster.js";
 
 export interface ChannelHistoryTarget {
@@ -29,6 +29,28 @@ export async function postInThread(
       logger.warn("channel history append failed", { bot: botName, platform: adapter.name });
     }
   }
-  if (files.length > 0) await thread.post({ raw: "", files });
+  if (files.length > 0) await postFiles({ thread, botName, logger }, files);
   return sent;
+}
+
+/** The text is already posted, so a failed upload becomes a short note in the thread, not a failed post. */
+async function postFiles(
+  { thread, botName, logger }: Omit<ChannelHistoryTarget, "chat"> & { thread: Thread },
+  files: FileUpload[],
+) {
+  const platform = thread.adapter.name;
+  try {
+    await thread.post({ raw: "", files });
+  } catch (error) {
+    logger.warn("file upload failed", { bot: botName, platform, error });
+    const hint = String((error as Error).message).includes("missing_scope")
+      ? " (the Slack app lacks the files:write scope)"
+      : "";
+    const names = files.map(({ filename }) => filename).join(", ");
+    try {
+      await thread.post(`I could not attach ${names}${hint}.`);
+    } catch {
+      logger.warn("file upload note failed", { bot: botName, platform });
+    }
+  }
 }

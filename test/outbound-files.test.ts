@@ -133,6 +133,19 @@ describe("poster post with files", () => {
     ]);
   });
 
+  it("still succeeds, with a note naming the files, when the upload fails", async () => {
+    const { poster, thread } = await posterSetup();
+    thread.post
+      .mockResolvedValueOnce({ id: "1" })
+      .mockRejectedValueOnce(new Error("missing_scope"));
+
+    await expect(
+      poster({ ...POST, files: [{ filename: "chart.png", data: base64(PNG) }] }),
+    ).resolves.toMatchObject({ messageId: "1" });
+    expect(thread.post).toHaveBeenLastCalledWith(expect.stringContaining("chart.png"));
+    expect(thread.post).toHaveBeenLastCalledWith(expect.stringContaining("files:write"));
+  });
+
   it.each([
     ["a path in the name", { filename: "a/b.png", data: base64(PNG) }],
     ["a hidden name", { filename: ".env", data: base64(PNG) }],

@@ -61,7 +61,7 @@ inside the workspace, no hidden segment, no symlink escape, at most `OUTBOUND_FI
 commit an image, copy it to a tracked path.
 
 To send an image in a chat reply, enable `attachments.outbound` and name the path in the reply's
-`files` ([Reply files](workflows.md#reply-files)). Attachments are limited by `OUTBOUND_*`
+`files` ([Reply files](workflows.md#reply-files)). On Slack the app also needs the `files:write` scope (see [onboarding](onboarding.md#slack-personal-projects)). Attachments are limited by `OUTBOUND_*`
 constants (`src/poster-contract.ts`); a generated image over the per-file limit is saved with a
 note to request `jpeg` or `webp` or a smaller `size`. Saved images are capped at 16 MB, and each
 request times out after 120 seconds.

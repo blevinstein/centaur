@@ -14,6 +14,10 @@ describe("the Slack app manifest", () => {
     },
   );
 
+  it("grants the scope Slack file upload needs for outbound attachments", () => {
+    expect(scopes).toContain("files:write");
+  });
+
   it("shows the Messages tab when it subscribes to direct messages", () => {
     expect(botEvents).toContain("message.im");
     expect(manifest.features.app_home.messages_tab_enabled).toBe(true);

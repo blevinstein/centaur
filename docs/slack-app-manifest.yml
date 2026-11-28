@@ -30,6 +30,8 @@ oauth_config:
       - channels:read
       - chat:write
       - files:read
+      # Only for outbound attachments (`attachments.outbound`): Slack file upload needs it.
+      - files:write
       - groups:history
       - groups:read
       - im:history
