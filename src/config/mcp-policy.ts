@@ -18,6 +18,44 @@ const PLAIN_COMMAND = /^[A-Za-z0-9][\w.-]*$/;
 const GENERIC_RUNNERS =
   /^(?:python[\d.]*|pypy[\d.]*|[a-z]*sh|env|node|nodejs|deno|bun|perl|ruby|php|lua|awk|sed|find|xargs|eval|exec|sudo|busybox|powershell|pwsh|npx|npm|pnpm|yarn|uv|uvx|pip[\d.]*|pipx|curl|wget)$/i;
 
+// Environment variables that redirect package resolution (index, registry and config-file
+// overrides) or make the launcher load other code. Names are compared case-insensitively.
+const RESOLUTION_ENV_KEYS: ReadonlySet<string> = new Set([
+  "UV_INDEX",
+  "UV_DEFAULT_INDEX",
+  "UV_INDEX_URL",
+  "UV_EXTRA_INDEX_URL",
+  "UV_FIND_LINKS",
+  "UV_CONFIG_FILE",
+  "UV_CONSTRAINT",
+  "UV_OVERRIDE",
+  "UV_BUILD_CONSTRAINT",
+  "UV_PYTHON_INSTALL_MIRROR",
+  "PIP_INDEX_URL",
+  "PIP_EXTRA_INDEX_URL",
+  "PIP_FIND_LINKS",
+  "PIP_CONFIG_FILE",
+  "NPM_CONFIG_REGISTRY",
+  "NPM_CONFIG_REPLACE_REGISTRY_HOST",
+  "NPM_CONFIG_USERCONFIG",
+  "NPM_CONFIG_GLOBALCONFIG",
+  "PYTHONPATH",
+  "PYTHONSTARTUP",
+  "PYTHONHOME",
+  "NODE_OPTIONS",
+  "NODE_PATH",
+  "LD_PRELOAD",
+  "LD_LIBRARY_PATH",
+  "DYLD_INSERT_LIBRARIES",
+  "DYLD_LIBRARY_PATH",
+]);
+const SCOPED_REGISTRY_ENV_KEY = /^NPM_CONFIG_@[^:]+:REGISTRY$/;
+
+const redirectsResolution = (key: string) => {
+  const name = key.toUpperCase();
+  return RESOLUTION_ENV_KEYS.has(name) || SCOPED_REGISTRY_ENV_KEY.test(name);
+};
+
 const COMMIT_SHA = "[0-9a-f]{40}";
 const URL_SEGMENT = "[\\w~-][\\w.~-]*";
 const GIT_HTTPS_URL = `git\\+https://[\\w-]+(?:\\.[\\w-]+)*(?::\\d+)?(?:/${URL_SEGMENT})+`;
@@ -151,17 +189,20 @@ export function describeServer(server: McpServer) {
       url: server.url,
       command: "",
       args: [],
+      envKeys: [],
       pinned: false,
     };
   }
   const args = server.args ?? [];
+  const envKeys = Object.keys(server.env ?? {});
   return {
     transport: "stdio",
     host: "",
     url: "",
     command: server.command,
     args,
-    pinned: isPinned(server.command, args),
+    envKeys,
+    pinned: !envKeys.some(redirectsResolution) && isPinned(server.command, args),
   };
 }
 

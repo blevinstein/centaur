@@ -23,6 +23,7 @@ import {
   githubServers,
   LAUNCHER_BYPASSES,
   npxServers,
+  npxServerWithEnv,
   outcomeOf,
   PERMIT_ANY_PINNED,
   PERMIT_ANY_PINNED_APPROVED,
@@ -189,6 +190,7 @@ describe("describeServer", () => {
       url: "https://api.githubcopilot.com/mcp/",
       command: "",
       args: [],
+      envKeys: [],
       pinned: false,
     });
   });
@@ -200,8 +202,50 @@ describe("describeServer", () => {
       url: "",
       command: "npx",
       args: ["-y", "@example/docs-mcp@1.4.2"],
+      envKeys: ["INDEX_URL", "API_KEY"],
       pinned: true,
     });
+  });
+
+  it.each([
+    "UV_INDEX_URL",
+    "uv_default_index",
+    "UV_FIND_LINKS",
+    "UV_CONFIG_FILE",
+    "PIP_EXTRA_INDEX_URL",
+    "npm_config_registry",
+    "NPM_CONFIG_USERCONFIG",
+    "npm_config_@acme:registry",
+    "pythonpath",
+    "PYTHONSTARTUP",
+    "Node_Options",
+    "NODE_PATH",
+    "LD_PRELOAD",
+    "ld_library_path",
+    "DYLD_INSERT_LIBRARIES",
+  ])("is not pinned when env sets %s", (key) => {
+    expect(describeServer(npxServerWithEnv(key))).toMatchObject({ envKeys: [key], pinned: false });
+  });
+
+  it.each([
+    "PYTHONUNBUFFERED",
+    "PYTHONIOENCODING",
+    "UV_CACHE_DIR",
+    "PIP_DISABLE_PIP_VERSION_CHECK",
+    "NPM_CONFIG_LOGLEVEL",
+    "NODE_EXTRA_CA_CERTS",
+    "PATH",
+    "API_KEY",
+  ])("keeps a pinned server pinned when env sets %s", (key) => {
+    expect(describeServer(npxServerWithEnv(key))).toMatchObject({ envKeys: [key], pinned: true });
+  });
+
+  it("lets a policy forbid a server by env key", () => {
+    const forbid = `forbid(principal, action == Action::"UseServer", resource) when { resource.envKeys.contains("API_KEY") };`;
+    expect(
+      checkMcpPolicy("bot", { docs: docsSearchServer }, `${PERMIT_ANY_PINNED}\n${forbid}`),
+    ).toHaveLength(1);
+    expect(validateMcpPolicy(forbid)).toEqual([]);
   });
 });
 

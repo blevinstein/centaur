@@ -43,6 +43,14 @@ export const untrustedServers = mcpServersFrom(
 export const npxServers = (pkg: string) =>
   mcpServersFrom(`  docs:\n    command: npx\n    args: ["-y", "${pkg}"]\n`);
 
+export const npxServerWithEnv = (envKey: string) =>
+  serverOf(
+    mcpServersFrom(
+      `  docs:\n    command: npx\n    args: ["-y", "pkg@1.4.2"]\n    env:\n      "${envKey}": x\n`,
+    ),
+    "docs",
+  );
+
 export const COMMIT_SHA = "0123456789abcdef0123456789abcdef01234567";
 
 export const GIT_REPO_URL = "git+https://github.com/example-org/example-mcp-server";
