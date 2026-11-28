@@ -25,6 +25,9 @@ done
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
 
+git diff --quiet HEAD -- || { echo "refusing to deploy: tracked files differ from HEAD; commit or stash first" >&2; exit 1; }
+commit="$(git rev-parse HEAD)"
+
 file_overrides=()
 if [ -n "$params_file" ]; then
   converted="$(jq -r '.[] | "\(.ParameterKey)=\(.ParameterValue)"' "$params_file")"
@@ -39,7 +42,7 @@ deploy() {
     --template-file infra/centaur.yml \
     --capabilities CAPABILITY_IAM \
     --no-fail-on-empty-changeset \
-    --tags "Business=$business_tag" \
+    --tags "Business=$business_tag" "GitCommit=$commit" \
     --parameter-overrides \
     ${file_overrides[@]+"${file_overrides[@]}"} ${overrides[@]+"${overrides[@]}"} "$@"
 }

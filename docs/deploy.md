@@ -46,6 +46,12 @@ scripts/deploy.sh --stack centaur --params-file parameters-prod.json
 `scripts/deploy.sh --stack centaur --params-file parameters-prod.json HistoryMaxMessages=500`.
 Likewise `DispatchFailureNoticeMinutes=0` disables the dispatch failure notice (see [plan.md](plan.md#receiver-lambda)).
 
+The script refuses to run when a tracked file differs from `HEAD` (staged or not), so every deploy
+matches a commit; untracked and ignored files (the parameters file, a downloaded `lambda.zip`) do
+not count, which keeps the CD checkout passing. It does not run `yarn verify`: a local deploy from a
+known-good commit (see [Lockout](#lockout)) must not depend on Docker for the test suite, so run
+`yarn verify` yourself first.
+
 The script:
 
 1. Runs `scripts/package-lambda.sh` unless `--zip FILE` supplies a prebuilt zip (the CD workflow
@@ -71,7 +77,9 @@ pull request links of existing conversations start empty.
 
 ## Cost allocation tag
 
-The script passes `--tags Business=$BUSINESS_TAG` (default `Centaur`), and CloudFormation applies
+The script passes `--tags Business=$BUSINESS_TAG` (default `Centaur`) and `GitCommit=<HEAD sha>`
+(which commit the stack runs: `aws cloudformation describe-stacks --stack-name centaur --query
+'Stacks[0].Tags'`), and CloudFormation applies
 these stack-level tags to every resource that supports tags (the DynamoDB table, both S3 buckets,
 the Lambda function, its log group and the IAM roles). Set `BUSINESS_TAG=...` to use another value.
 Tags appear in Cost Explorer only after `Business` is activated as a cost allocation tag in the
@@ -162,6 +170,9 @@ tag or branch that is already on `main`:
 ```sh
 gh workflow run deploy.yml -f ref=<sha>
 ```
+
+To roll back a local deploy, deploy the last good commit from a clean tree with `yarn deploy-prod`
+(see [Lockout](#lockout)); the `GitCommit` stack tag shows which commit is live.
 
 Each Lambda zip is stored under a content-addressed key in the code bucket until
 `CodeExpirationDays` passes, and the deploy rebuilds the bundle from the chosen ref, so deploying an

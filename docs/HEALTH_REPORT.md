@@ -40,7 +40,7 @@ from that.
 | Architecture | minor issues | 3 medium, 1 low | 2026-11-26 |
 | Code quality | minor issues | 9 low, 1 info | 2026-11-26 |
 | Testing | minor issues | 4 low, 1 info | 2026-11-26 |
-| Build & CI | minor issues | 1 medium, 5 low, 1 info | 2026-11-26 |
+| Build & CI | minor issues | 1 medium, 4 low, 1 info | 2026-11-26 |
 | Dependencies | healthy | 3 info | 2026-11-26 |
 | Docs & DX | minor issues | 1 medium, 6 low | 2026-11-26 |
 
@@ -65,7 +65,7 @@ findings are grouped at the end. Fixed and wontfix findings are listed in each a
 | ARCH-008, CODE-001..009 | low | Bundle check by hand, duplicated shapes and literals, type holes | S | open | fix |
 | TEST-008..011 | low | Scripted chats, Docker for every run, local harnesses | S-M | open | fix |
 | DOCS-008, 009, 011..014 | low | Doc gaps and stale references, `AGENTS.md` duplication | S | open | fix |
-| CI-004..006, 011 | low | Local deploy unguarded, rollback zip expiry, no tags, redeploy of older commits | S | open | fix |
+| CI-005, 006, 011 | low | Rollback zip expiry, no tags, redeploy of older commits | S | open | fix |
 
 "Next step" is one of: fix, investigate, decide (needs a human call), monitor.
 
@@ -927,8 +927,10 @@ run; the CI-002 evidence below is from the first run.
 #### CI-004: Local `yarn deploy-prod` is unguarded
 
 - **Severity / confidence / effort:** low / confirmed / S
-- **Status:** open (first seen 2026-11-26)
-- **Evidence:** `scripts/deploy.sh` has no clean-tree check, no `verify` and no commit tag.
+- **Status:** fixed (first seen 2026-11-26; fixed 2026-11-28: `scripts/deploy.sh` refuses a tree
+  whose tracked files differ from `HEAD` and tags the stack `GitCommit`; rollback is in
+  `docs/deploy.md`). `yarn verify` is deliberately not run by the script.
+- **Evidence:** `scripts/deploy.sh` had no clean-tree check, no `verify` and no commit tag.
 - **Notes:** the CD path in `deploy.yml` verifies first and requires a merged commit, so this only
   affects local deploys.
 - **Recommendation:**
