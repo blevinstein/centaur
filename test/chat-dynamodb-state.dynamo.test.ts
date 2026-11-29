@@ -19,20 +19,25 @@ const DEDUPE_TTL_MS = 10 * 60_000;
 const THREAD_STATE_TTL_MS = 30 * 24 * 60 * 60_000;
 const QUEUE_ENTRY_TTL_MS = 5_000;
 const QUEUE_ROW_MIN_TTL_MS = 60_000;
-const CLOCK_SLACK_MS = 5_000;
 const LIST_HEADER_SK = "#";
 
 const pks = (items: Record<string, unknown>[]) => items.map((item) => String(item.pk)).sort();
 
-function expectExpiryWithin(item: Record<string, unknown> | undefined, ttlMs: number) {
+/** Asserts the expiry was set at some instant between `since` and now, whatever the machine speed. */
+function expectExpiryWithin(
+  item: Record<string, unknown> | undefined,
+  ttlMs: number,
+  since: number,
+) {
   const expiresAt = item?.expiresAt as number;
-  expect(expiresAt).toBeGreaterThan(Date.now() + ttlMs - CLOCK_SLACK_MS);
+  expect(expiresAt).toBeGreaterThanOrEqual(since + ttlMs);
   expect(expiresAt).toBeLessThanOrEqual(Date.now() + ttlMs);
   expect(item?.ttl).toBe(Math.ceil(expiresAt / 1000));
 }
 
 describe("Chat on the DynamoDB state adapter: default drop strategy", () => {
   it("keeps history trimmed with a TTL, dedupes, subscribes, and releases the lock", async () => {
+    const since = Date.now();
     const { table, state } = await freshState();
     const { chat, receive } = await startFakeChat({
       state,
@@ -75,9 +80,14 @@ describe("Chat on the DynamoDB state adapter: default drop strategy", () => {
     expectExpiryWithin(
       byPk(historyPk).find((item) => item.sk === LIST_HEADER_SK),
       HISTORY_TTL_MS,
+      since,
     );
-    expectExpiryWithin(byPk(`chat#kv#dedupe:${FAKE_PLATFORM}:m5`)[0], DEDUPE_TTL_MS);
-    expectExpiryWithin(byPk(`chat#kv#thread-state:${FAKE_THREAD_ID}`)[0], THREAD_STATE_TTL_MS);
+    expectExpiryWithin(byPk(`chat#kv#dedupe:${FAKE_PLATFORM}:m5`)[0], DEDUPE_TTL_MS, since);
+    expectExpiryWithin(
+      byPk(`chat#kv#thread-state:${FAKE_THREAD_ID}`)[0],
+      THREAD_STATE_TTL_MS,
+      since,
+    );
     expect(pks(items).filter((pk) => pk.includes("#lock#"))).toEqual([]);
   });
 });
@@ -95,6 +105,7 @@ describe("Chat on the DynamoDB state adapter: queue strategy", () => {
   });
 
   it("queues behind the held lock, then drains the latest with the earlier ones skipped", async () => {
+    const since = Date.now();
     const { receive, table, state, gate, started, handled } = await chatWithBlockedFirstMessage({
       queueEntryTtlMs: QUEUE_ENTRY_TTL_MS,
     });
@@ -109,7 +120,7 @@ describe("Chat on the DynamoDB state adapter: queue strategy", () => {
       (item) => item.pk === `chat#queue#${FAKE_THREAD_ID}`,
     );
     expect(queued).toHaveLength(2);
-    expectExpiryWithin(queued[0], QUEUE_ROW_MIN_TTL_MS);
+    expectExpiryWithin(queued[0], QUEUE_ROW_MIN_TTL_MS, since);
 
     gate.open();
     await first;

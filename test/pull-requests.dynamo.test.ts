@@ -60,6 +60,8 @@ describe("link-pull-request and resolve-pull-request", () => {
   });
 
   it("stores the record under the caller's repository with a 90-day expiry", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const start = Date.now();
     const { poster, table } = await setup();
 
     await poster(LINK);
@@ -67,8 +69,7 @@ describe("link-pull-request and resolve-pull-request", () => {
     const item = (await scanItems(table)).find((candidate) =>
       String(candidate.pk).includes(pullRequestKey("octo/garden", 12)),
     );
-    expect(item?.expiresAt).toBeGreaterThan(Date.now() + PULL_REQUEST_TTL_MS - 5_000);
-    expect(item?.expiresAt).toBeLessThanOrEqual(Date.now() + PULL_REQUEST_TTL_MS);
+    expect(item?.expiresAt).toBe(start + PULL_REQUEST_TTL_MS);
   });
 
   it("reports a pull request with no record as not found", async () => {
