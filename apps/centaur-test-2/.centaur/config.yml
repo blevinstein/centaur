@@ -18,6 +18,6 @@ image_generation:
   enabled: true
   model: openai/gpt-image-2
   allowed_models: [openai/gpt-image-2]
-  max_cost_usd: 0.01
+  max_cost_usd: 0.001
 attachments:
   outbound: true
