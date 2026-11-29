@@ -463,16 +463,17 @@ hook runs `centaur-workflow tool-gate` with the call on stdin and a 15 second ti
 
 **What remains trusted.** The gate is not isolated from everything the agent can run:
 
-- The saved policy and settings sit in the turn state directory, which the agent's file tools cannot
-  reach. A `Bash` tool, when `allowed_tools` includes it, can write there, and can write the user-scope
-  files under `$HOME/.claude` (`settings.json`), which `--setting-sources user` still loads.
-  Probed 2026-11-28 with Claude Code 2.1.332 (`claude -p`, a temp `HOME`, a hook passed through `--settings`
-  that logs every call and blocks `Read`): a `{"disableAllHooks": true}` in the user-scope file written
-  before the session did disable the `--settings` hook, and the same file with `"disableAllHooks": false`
-  in the `--settings` file did not (the hook still ran and blocked). `toolGateSettings` therefore sets
-  `disableAllHooks: false`. The settings docs say `--settings` outranks user scope and only managed
-  settings outrank `--settings`; no managed scope is used here.
-  A second probe the same day (Claude Code 2.1.332, `claude -p --model haiku --allowedTools "Bash,Read"`,
+- **The per-call gate does not hold when `Bash` (or any tool that runs an interpreter) is in
+  `allowed_tools`.** The saved policy, the settings file and the hook's entry script run as the agent's
+  own user (mode 0600 protects from other users only); the agent's file tools cannot reach the turn
+  state directory, but `Bash` can. Probed 2026-11-28 with Claude Code 2.1.332: with `Bash` allowed, an
+  agent overwrote the hook script and the `--settings` file using `python3 -c` and `node -e`, and the
+  next tool call was no longer gated. A user-scope `{"disableAllHooks": true}` does not defeat the gate
+  by itself: the `--settings` file sets `disableAllHooks: false`, which outranks user scope (only
+  managed settings outrank `--settings`; none is used here), so `toolGateSettings` keeps that value.
+  Keep `Bash` out of `allowed_tools` for a bot whose `CallTool` policy matters. A read-only copy of the hook files would not help: the same
+  user can restore the mode. The full fix is the job split (`centaur-9af.7`).
+  Probe details (a second run the same day, Claude Code 2.1.332, `claude -p --model haiku --allowedTools "Bash,Read"`,
   a temp `HOME`, a hook script and a `--settings` file with `disableAllHooks: false` in a directory outside
   the working directory, eight calls in total) found:
   - Some shell forms are refused by Claude Code's permission check even with `Bash` allowed: `cp` onto

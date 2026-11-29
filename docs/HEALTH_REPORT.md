@@ -56,7 +56,7 @@ findings are grouped at the end. Fixed and wontfix findings are listed in each a
 | REL-006 | medium | `finish` writes the processed marker after posting the reply, unguarded | S | fixed | fix |
 | SEC-007 | medium | Inspection role is broader than read-only inspection needs | S | open (documented) | decide |
 | SEC-006 | medium | Post-agent git steps trust agent-writable state | S | partly done | fix |
-| SEC-019 | medium | Tool-gate policy, hook settings and entry script are agent-writable (suspicion) | S | open | investigate |
+| SEC-019 | medium | Tool-gate policy, hook settings and entry script are agent-writable | S | confirmed (documented) | job split |
 | DOCS-004 | medium | `TODO.md` and Beads both claim to be the tracker | M | open | decide |
 | ARCH-004 | medium | Two `ParameterStore` implementations | M | open | decide |
 | ARCH-005 | medium | Three hand-rolled GitHub REST clients | M | open | decide |
@@ -365,25 +365,25 @@ Detail for every open finding in this area is in the private addendum.
   keep `id-token: write` off any step that runs third-party code. Dependabot for `npm` (CI-008, fixed)
   would also reduce the exposure.
 
-#### SEC-019: Tool-gate policy, hook settings and entry script are agent-writable (suspicion)
+#### SEC-019: Tool-gate policy, hook settings and entry script are agent-writable
 
-- **Severity / confidence / effort:** medium / speculative (not tested under `claude-code-action`) / S
-- **Status:** open (first seen 2026-11-26)
+- **Severity / confidence / effort:** medium / confirmed (probed 2026-11-28) / S
+- **Status:** confirmed; mitigation documented, full fix is the job split (first seen 2026-11-26, probed 2026-11-28)
 - **Evidence:**
-  - `src/workflows/prepare.ts:728-730` writes `tool-policy.json` and the hook settings file under
-    `$RUNNER_TEMP/centaur-turn` (`src/workflows/turn-state.ts:18-23, 62-78`) with mode 0600, owned by
-    the same user as the agent.
-  - `tool-gate.ts:71-90` points `--settings` at that file; the hook runs
-    `dist/workflows/cli.js` (`tool-gate.ts:10`), which is inside the workspace for a pull request
-    comment turn (`.centaur-trusted/`, `.github/workflows/centaur-comment-turn.yml:66-80`).
-  - `tool-audit.ts:11-26` reads the same policy file back, so a changed file defeats the gate and
-    the audit together.
-- **Impact:** an agent allowed `Bash` could rewrite the policy or the hook script and call MCP
-  tools the operator forbade. Without `Bash`, the Write tool cannot reach the temp directory.
-- **Recommendation:** have the audit step re-fetch both policy layers (the poster and the default
-  branch) instead of reading the saved file, so a tampered file is detected; the job split is the
-  full fix. Confirm with a throwaway turn that a `Bash` agent can or cannot write to the state
-  directory.
+  - `src/workflows/prepare.ts` writes `tool-policy.json` and the hook settings file under
+    `$RUNNER_TEMP/centaur-turn` (`src/workflows/turn-state.ts`) with mode 0600, owned by the same
+    user as the agent; the hook runs `dist/workflows/cli.js` (`src/workflows/tool-gate.ts`), which is
+    inside the workspace for a pull request comment turn.
+  - Probe, Claude Code 2.1.332, 2026-11-28: with `Bash` allowed, an agent overwrote the hook script
+    and the `--settings` file with `python3 -c` and `node -e`, and the next tool call bypassed the
+    per-call gate. A user-scope `disableAllHooks: true` did not defeat it, because the `--settings`
+    file sets `disableAllHooks: false`.
+- **Impact:** an agent allowed `Bash` can call MCP tools the operator forbade. Without `Bash`, the
+  agent's file tools cannot reach the temp directory.
+- **Mitigation:** documented ([mcp.md](mcp.md#tool-call-policy)): the per-call gate does not hold when
+  `Bash` (or another interpreter tool) is in `allowed_tools`, so keep it out for a bot whose policy
+  matters. A read-only copy of the hook files would not help, since the same user can chmod it back.
+  The full fix is the job split (`centaur-9af.7`).
 - **Notes:** same root cause as SEC-006 and SEC-016. The 0600 mode protects from other users only.
 
 #### SEC-020: Name-prefix IAM scoping and the legacy deploy subject (suspicion)
@@ -1308,4 +1308,4 @@ private identifiers have been fixed.
     `bot_messages`, self-identity, repository instructions, the CLI-locate step, the redelivery
     wrapper.
   - Not verified: anything that needs live GitHub, AWS or `claude-code-action` behavior (see the open
-    questions above). The suspicions (SEC-019, SEC-020, REL-017 to REL-019) are marked as such.
+    questions above). The suspicions (SEC-020, REL-017 to REL-019) are marked as such.

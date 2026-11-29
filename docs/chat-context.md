@@ -223,6 +223,9 @@ included. For this server that means:
 - **Not enforced:** the `UseServer` check does not apply to the chat server, and a config with no
   global layer and no repo policy file runs ungated. To disable the tools, set
   `scope: thread`.
+- **Not effective with `Bash`:** when `allowed_tools` includes `Bash` or another interpreter tool, the
+  agent can rewrite the hook and its settings, so the gate does not stop it
+  ([Tool-call policy](mcp.md#tool-call-policy)).
 - **To confirm live:** that the denial reaches the agent as a tool error under
   `claude-code-action`.
 
