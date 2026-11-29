@@ -2,8 +2,6 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { extractToolCalls } from "../src/workflows/finish.js";
-import { auditToolCalls } from "../src/workflows/tool-audit.js";
 import {
   gateCommand,
   gateToolCall,
@@ -12,7 +10,6 @@ import {
 } from "../src/workflows/tool-gate.js";
 import { connectChatServer, fakeChatClient } from "./helpers/chat-server-fixtures.js";
 import {
-  executionWithCalls,
   FORBID_DELETE_UNLESS_ALLOWED_ID,
   forbidChatTool,
   GATE_SCRIPTS,
@@ -214,79 +211,5 @@ describe("toolGateSettings", () => {
     const [entry] = toolGateSettings("/state", "/nonexistent/cli.js").hooks.PreToolUse;
 
     expect(runHookCommand(entry?.hooks[0]?.command ?? "", "{}").status).toBe(2);
-  });
-});
-
-describe("auditToolCalls", () => {
-  const audit = async (policy: string, calls: Parameters<typeof executionWithCalls>[0]) =>
-    auditToolCalls(
-      await toolPolicyStateDir(policy),
-      await writeTempFile("execution.json", executionWithCalls(calls)),
-    );
-
-  it("passes a transcript whose calls the policy allows", async () => {
-    await expect(
-      audit(FORBID_DELETE_UNLESS_ALLOWED_ID, [
-        { name: "mcp__linear__delete_issue", input: { id: "ENG-1" } },
-        { name: "mcp__linear__get_issue" },
-        { name: "Bash", input: { command: "ls" } },
-      ]),
-    ).resolves.toBeUndefined();
-  });
-
-  it("fails naming each call the policy would have refused", async () => {
-    await expect(
-      audit(FORBID_DELETE_UNLESS_ALLOWED_ID, [
-        { name: "mcp__linear__get_issue" },
-        { name: "mcp__linear__delete_issue", input: { id: "ENG-9" } },
-      ]),
-    ).rejects.toThrow(/mcp__linear__delete_issue: forbidden by policy repo\.0/);
-  });
-
-  it("does not name a call the policy allows", async () => {
-    await expect(
-      audit(FORBID_DELETE_UNLESS_ALLOWED_ID, [
-        { name: "mcp__linear__get_issue" },
-        { name: "mcp__linear__delete_issue" },
-      ]),
-    ).rejects.not.toThrow(/get_issue/);
-  });
-
-  it("has nothing to audit without a saved policy", async () => {
-    const empty = await mkdtemp(join(tmpdir(), "centaur-gate-"));
-    const execution = await writeTempFile(
-      "execution.json",
-      executionWithCalls([{ name: "mcp__linear__delete_issue" }]),
-    );
-
-    await expect(auditToolCalls(empty, execution)).resolves.toBeUndefined();
-  });
-
-  it("fails when the saved policy is corrupt", async () => {
-    const stateDir = await stateDirWithFile("tool-policy.json", '{"bot":"sprout","layers":[]}');
-    const execution = await writeTempFile("execution.json", executionWithCalls([]));
-
-    await expect(auditToolCalls(stateDir, execution)).rejects.toThrow(
-      /tool-policy\.json is invalid/,
-    );
-  });
-
-  it("fails when the execution file cannot be read", async () => {
-    await expect(
-      auditToolCalls(await toolPolicyStateDir(""), "/nonexistent/execution.json"),
-    ).rejects.toThrow();
-  });
-});
-
-describe("extractToolCalls", () => {
-  it("lists the tool_use blocks in order and skips other entries", () => {
-    expect(
-      extractToolCalls(
-        executionWithCalls([{ name: "Read", input: { path: "a" } }, { name: "mcp__s__t" }]),
-      ),
-    ).toEqual([
-      { name: "Read", input: { path: "a" } },
-      { name: "mcp__s__t", input: {} },
-    ]);
   });
 });

@@ -3,11 +3,10 @@
 Status: **built** (steps 1 to 8). The schema and validation, validation on `register` and `prepare`
 (fail closed on any error or warning), the literal lint, the `tool-gate` hook with its shell wrapper,
 exit-2 contract and `onFailure: "block"`, `--setting-sources user` on every turn with the gate, the
-post-run audit, `centaur policy check-call` and the docs ([mcp.md](../mcp.md#tool-call-policy)). The
+`centaur policy check-call` and the docs ([mcp.md](../mcp.md#tool-call-policy)). The
 facts below were confirmed on 2026-11-26 by a live probe of `claude-code-action@v1` with Claude Code
 2.1.332 (run 45839864607). The gate is installed only when `mcp_servers` is non-empty, so a config with
-just `chat_tools.scope: chat` has no gate. The audit step runs straight after the agent rather than
-just before "Post reply", so a refused call also stops the push of the turn's changes. It builds on
+just `chat_tools.scope: chat` has no gate. It builds on
 [mcp.md](../mcp.md#operator-policy) and is the plan behind the backlog item in
 [TODO.md](../../TODO.md#backlog).
 
@@ -71,7 +70,7 @@ Found by running Cedar edge cases against the evaluator, then confirmed against 
 | A committed `.claude/settings.json` or `settings.local.json` with `disableAllHooks` | Does not disable a hook passed with `--settings`, with or without `--setting-sources` | None needed |
 | The agent writes `.claude/settings.local.json` `{"disableAllHooks": true}` mid-run | Disables the gate (the hook ran 0 times) unless `--setting-sources user` is passed; with it the gate held | `--setting-sources user` on every turn that installs the gate (step 6) |
 | Server names | Hyphens and underscores reach the hook exactly (`mcp__probe-srv__echo_id`); a server named `probe.srv` was never connected | The config schema already limits names to `[a-z0-9_-]` without `__`; a dotted name fails `config check`, `register` and `prepare` |
-| Agent overwrites the saved policy or settings in `$RUNNER_TEMP` with Bash | Policy replaced | Same boundary as the turn state; the audit reads the same files, so it does not catch this |
+| Agent overwrites the saved policy or settings in `$RUNNER_TEMP` with Bash | Policy replaced | Same boundary as the turn state |
 | Policy fetch fails or a layer is invalid | Turn fails in `prepare` (closed, as today) | None needed |
 
 Out of scope: other routes to the same capability (Bash with `curl` or `gh` and secrets in the
@@ -80,7 +79,7 @@ environment) are not covered by MCP policy. Also not covered: the user-scope fil
 project-local settings, so whether a user-scope `disableAllHooks` disables a hook passed with
 `--settings` is untested. The agent's file tools are confined to the workspace, but its `Bash` tool,
 when `allowed_tools` includes it, can write under `$HOME`. Treat the gate as unisolated from a `Bash`
-tool; the audit is the backstop.
+tool.
 
 ## Plan
 
@@ -95,10 +94,9 @@ tool; the audit is the backstop.
    `allowed_tools` for non-wildcarded servers (warn when wildcarded).
 4. **Hook.** `src/workflows/tool-gate.ts` and the `tool-gate` command in `src/workflows/program.ts`: exit-code
    contract above, shell wrapper, explicit timeout. Install whenever `mcp_servers` is non-empty.
-5. **Post-run audit.** An `audit-tool-calls` command and an action step before "Post reply" re-evaluate
-   every `mcp__*` `tool_use` in `execution_file` (parsing in `src/workflows/finish.ts`) against the stored
-   layers, and fail the turn with a failure notice if any would have been denied. It detects a hook that
-   did not run, was disabled or failed open; it does not prevent.
+5. **Post-run audit (dropped).** Not built: enforcement happens before the run, in the hook and the
+   `register`/`prepare` checks. A check after the call cannot undo it and fails turns whose denied calls the
+   gate already stopped.
 6. **Settings isolation.** `buildClaudeArgs` passes `--setting-sources user` whenever the gate's
    `--settings` file is passed (and, as before, on comment turns). Chat and scheduled turns with
    `mcp_servers` therefore stop reading the workspace's `.claude/settings*.json`, project skills and
@@ -106,16 +104,15 @@ tool; the audit is the backstop.
 7. **Dry run.** `centaur policy check-call --server S --tool T --args JSON` evaluates local policy files
    with `checkToolCall` and prints the decision and policy id.
 8. **Docs.** Fold this into the "Tool-call policy" section of [mcp.md](../mcp.md): allowlist form first,
-   sibling-parameter and wildcard pitfalls, the exit-2 contract, the audit and the remaining trust boundary.
+   sibling-parameter and wildcard pitfalls, the exit-2 contract and the remaining trust boundary.
 
 ## Verification
 
 - Unit: each authoring row (action typo, attribute typo, unknown server literal, unknown tool literal,
   unscoped forbid); the hook contract (exit code and stderr on deny, empty stdout on allow, the wrapper
-  turning a missing script and a junk-printing script into exit 2); the audit flags a denied call and
-  passes a clean transcript.
+  turning a missing script and a junk-printing script into exit 2).
 - `yarn lint`, `yarn typecheck`, `yarn test`, `yarn lint:cfn`, `yarn bundle:lambda` (cedar-wasm stays out
   of the Lambda bundle).
 - Live, 2026-11-26, Claude Code 2.1.332, run 45839864607, against one MCP server with a `forbid` on one
   argument value: the confirmed behavior is in the table above. Not probed: a user-scope
-  `disableAllHooks`, and the audit failing a real run whose hook was omitted.
+  `disableAllHooks`.

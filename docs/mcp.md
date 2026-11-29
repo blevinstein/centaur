@@ -461,11 +461,6 @@ hook runs `centaur-workflow tool-gate` with the call on stdin and a 15 second ti
 - Server names reach the hook exactly (`mcp__probe-srv__echo_id`), and a server whose name holds a dot
   is never connected. Config validation already limits server names to `[a-z0-9_-]` without `__`.
 
-**Audit.** The turn action's "Audit MCP tool calls" step runs right after the agent, before anything is
-pushed or posted. It re-evaluates every `mcp__*` `tool_use` in the execution file against the saved
-policy and fails the turn, which sends the usual failure notice, if any call would have been refused.
-It is the backstop for a gate that did not run, was disabled or failed open; it cannot prevent a call.
-
 **What remains trusted.** The gate is not isolated from everything the agent can run:
 
 - The saved policy and settings sit in the turn state directory, which the agent's file tools cannot
@@ -476,8 +471,7 @@ It is the backstop for a gate that did not run, was disabled or failed open; it 
   before the session did disable the `--settings` hook, and the same file with `"disableAllHooks": false`
   in the `--settings` file did not (the hook still ran and blocked). `toolGateSettings` therefore sets
   `disableAllHooks: false`. The settings docs say `--settings` outranks user scope and only managed
-  settings outrank `--settings`; no managed scope is used here. The audit reads the same saved
-  policy, so it catches a disabled hook but not a rewritten policy.
+  settings outrank `--settings`; no managed scope is used here.
   A second probe the same day (Claude Code 2.1.332, `claude -p --model haiku --allowedTools "Bash,Read"`,
   a temp `HOME`, a hook script and a `--settings` file with `disableAllHooks: false` in a directory outside
   the working directory, eight calls in total) found:

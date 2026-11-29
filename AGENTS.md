@@ -121,8 +121,7 @@
   (`hasMcpTools`, `src/workflows/mcp-policy-check.ts`). A config with only built-in servers reads the
   policy layers too: an unreadable or invalid layer fails the turn, no layer at all (or no GitHub
   token) runs it ungated. The hook command is a shell wrapper because Claude Code blocks only on exit
-  code 2: every failure and any stdout must become exit 2. `audit-tool-calls` re-checks the execution file
-  after the agent. Both layers are validated (errors and warnings fail) in `register` and `prepare`, and
+  code 2: every failure and any stdout must become exit 2. Both layers are validated (errors and warnings fail) in `register` and `prepare`, and
   the repo layer's server and tool literals are linted against `mcp_servers` and `allowed_tools`
   (`src/config/mcp-policy-lint.ts`). A forbid must name its action (`== Action::"UseServer"`).
 - The MCP approval key `<name>:<fingerprint>` is derived only by `mcpApprovalKey`

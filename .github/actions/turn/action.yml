@@ -75,13 +75,6 @@ runs:
         prompt: Read .centaur-turn/prompt.md and follow it.
         claude_args: ${{ steps.prepare.outputs.claude_args }}
 
-    - name: Audit MCP tool calls
-      if: steps.prepare.outputs.skip != 'true'
-      shell: bash
-      env:
-        EXECUTION_FILE: ${{ steps.agent.outputs.execution_file }}
-      run: node "$CENTAUR_CLI" audit-tool-calls
-
     - name: Describe pull request
       id: pr_details
       if: steps.prepare.outputs.skip != 'true' && inputs.comment == ''

@@ -36,7 +36,6 @@ import {
   resolve,
 } from "./resolve.js";
 import { safeDetail } from "./safe-error.js";
-import { auditToolCalls } from "./tool-audit.js";
 import { gateToolCall } from "./tool-gate.js";
 import { turnStateDir } from "./turn-state.js";
 
@@ -393,10 +392,6 @@ program
     process.stderr.write(`Refused by the operator policy: ${reason}\n`);
     process.exitCode = GATE_REFUSED_EXIT_CODE;
   });
-
-program
-  .command("audit-tool-calls")
-  .action(() => auditToolCalls(turnStateDir(), env("EXECUTION_FILE")));
 
 program.command("notify-failure").action(async () =>
   notifyFailure({

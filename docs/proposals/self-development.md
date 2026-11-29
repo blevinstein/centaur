@@ -308,7 +308,7 @@ the docs say excluded sources' `sandbox.filesystem` and `credentials` entries ar
   token).
 - **Unix sockets and `unshare`.** Leave `allowUnixSockets` and `allowNestedUserNamespaces` unset; the
   docs say the second turns off the security boundary.
-- **Everything after the agent.** `finish`, `audit-tool-calls` and the push steps run outside the
+- **Everything after the agent.** `finish` and the push steps run outside the
   sandbox, and `claude-code-action` itself runs on the job token. The agent's workspace edits are
   read by them, as they are today.
 - **Native tooling that breaks.** The docs name `watchman` and `docker` as incompatible; anything

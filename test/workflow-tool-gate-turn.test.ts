@@ -4,13 +4,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { parseConfigOrThrow } from "../src/workflows/config-file.js";
 import { checkRepositoryMcpPolicy } from "../src/workflows/mcp-policy-check.js";
 import { prepare } from "../src/workflows/prepare.js";
-import { auditToolCalls } from "../src/workflows/tool-audit.js";
 import { hookSettingsPath, readToolPolicy } from "../src/workflows/turn-state.js";
 import { IMAGE_CONFIG, IMAGE_KEY_ENV } from "./helpers/image-fixtures.js";
 import { APPROVAL_ENV, linearConfig } from "./helpers/mcp-approval-turn-fixtures.js";
 import { fakePolicyGitHub, PERMIT_ANY_REMOTE } from "./helpers/mcp-policy-fixtures.js";
 import {
-  executionWithCalls,
   FORBID_ACTION_TYPO,
   FORBID_DELETE_UNLESS_ALLOWED_ID,
   FORBID_SIBLING_ONLY,
@@ -19,7 +17,6 @@ import {
   hookInput,
   linearToolsConfig,
   runToolGate,
-  writeTempFile,
 } from "./helpers/tool-policy-fixtures.js";
 import { chatConfigText, scheduledSetup, setup } from "./helpers/turn-fixtures.js";
 import { configText, message } from "./helpers/workflow-fixtures.js";
@@ -82,18 +79,14 @@ describe("prepare with a tool-call policy", () => {
     await expect(readToolPolicy(run.stateDir)).rejects.toThrow(/ENOENT/);
   });
 
-  it("lets the audit fail a turn whose call the saved policy refuses", async () => {
+  it("refuses through the real hook a call the saved policy forbids", async () => {
     const { run } = await prepared(linearConfig(), FORBID_DELETE_UNLESS_ALLOWED_ID);
-    const execution = (id: string) =>
-      writeTempFile(
-        "execution.json",
-        executionWithCalls([{ name: "mcp__linear__delete_issue", input: { id } }]),
-      );
+    const call = (id: string) => hookInput("mcp__linear__delete_issue", { id });
 
-    await expect(auditToolCalls(run.stateDir, await execution("ENG-1"))).resolves.toBeUndefined();
-    await expect(auditToolCalls(run.stateDir, await execution("ENG-9"))).rejects.toThrow(
-      /forbidden by policy repo\.1/,
-    );
+    expect((await runToolGate(run.stateDir, call("ENG-1"))).exitCode).toBeUndefined();
+    const refused = await runToolGate(run.stateDir, call("ENG-9"));
+    expect(refused.exitCode).toBe(2);
+    expect(refused.stderr).toMatch(/forbidden by policy repo\.1/);
   });
 
   it.each<[string, string, RegExp]>([
@@ -172,16 +165,17 @@ describe("prepare with only built-in MCP servers", () => {
     expect(other.exitCode).toBeUndefined();
   });
 
-  it("installs the gate for image tools and audits their calls", async () => {
+  it("installs the gate for image tools and refuses a forbidden image call", async () => {
     const policy = forbidToolLiteral("centaur-images", "generate_image");
     const { run, out } = await builtIn(configText(IMAGE_CONFIG), fakePolicyGitHub({ policy }));
 
     expect(out.claude_args).toContain(`--settings ${hookSettingsPath(run.stateDir)}`);
-    const execution = await writeTempFile(
-      "execution.json",
-      executionWithCalls([{ name: "mcp__centaur-images__generate_image" }]),
+    const refused = await runToolGate(
+      run.stateDir,
+      hookInput("mcp__centaur-images__generate_image"),
     );
-    await expect(auditToolCalls(run.stateDir, execution)).rejects.toThrow(/forbidden by policy/);
+    expect(refused.exitCode).toBe(2);
+    expect(refused.stderr).toMatch(/forbidden by policy/);
   });
 
   it("changes nothing for a config with no MCP tools, and reads no policy", async () => {

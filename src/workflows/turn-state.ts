@@ -50,7 +50,7 @@ export const turnStateSchema = z.object({
 export type TurnState = z.output<typeof turnStateSchema>;
 export type StartTarget = z.output<typeof startTargetSchema>;
 
-/** The merged policy layers `tool-gate` and the audit evaluate, saved by `prepare`. */
+/** The merged policy layers `tool-gate` evaluates, saved by `prepare`. */
 export const toolPolicySchema = z.object({
   bot: z.string(),
   layers: z.object({ global: z.string().optional(), repo: z.string().optional() }),

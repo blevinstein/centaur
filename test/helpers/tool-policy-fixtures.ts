@@ -91,27 +91,6 @@ export async function toolPolicyStateDir(layers: PolicyLayers | string) {
   return stateDir;
 }
 
-export const executionWithCalls = (calls: { name: string; input?: unknown }[]) =>
-  JSON.stringify([
-    { type: "system", subtype: "init" },
-    {
-      type: "assistant",
-      message: {
-        content: [
-          { type: "text", text: "working" },
-          ...calls.map((call, index) => ({
-            type: "tool_use",
-            id: `t${index}`,
-            name: call.name,
-            input: call.input ?? {},
-          })),
-        ],
-      },
-    },
-    { type: "user", message: { content: [{ type: "tool_result", content: "ok" }] } },
-    { type: "result", structured_output: { reply: "done" } },
-  ]);
-
 export async function writeTempFile(name: string, text: string) {
   const dir = await mkdtemp(join(tmpdir(), "centaur-file-"));
   const path = join(dir, name);

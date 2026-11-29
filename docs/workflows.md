@@ -471,7 +471,7 @@ centaur repo must be readable by the consumer's `GITHUB_TOKEN` (public, or grant
 read the variables above through the `vars` context; API keys are inputs of `turn` because
 composite actions cannot read secrets.
 
-Commands: `register`, `resolve`, `resolve-schedule`, `delete-merged-branch`, `prepare`, `audit-tool-calls`, `plan-pr`, `has-changes`, `push-existing`, `push-direct`, `pr-details`, `finish`, `notify-failure`; `tool-gate` is the agent's hook, not a step.
+Commands: `register`, `resolve`, `resolve-schedule`, `delete-merged-branch`, `prepare`, `plan-pr`, `has-changes`, `push-existing`, `push-direct`, `pr-details`, `finish`, `notify-failure`; `tool-gate` is the agent's hook, not a step.
 
 `plan-pr` reads the agent's execution file and the committed execution mode and outputs the pull request `target` (`existing`, with `number` and `head_ref`; `direct`; or `thread`, with a `fallback_reason` when it could not use the target asked for). `has-changes` outputs `changed`. `push-existing` pushes the changes as one more commit on the planned pull request's branch (`TARGET_PR_NUMBER`, `TARGET_HEAD_REF`), and `push-direct` pushes them to the default branch only when the committed config says `direct`. Both output `fallback` (`true` when the push did not happen, with a `reason`), and the turn then opens a pull request instead ([Execution modes](#execution-modes)).
 
@@ -588,8 +588,6 @@ the repository top, which yields one guide.
    `allowed_tools` lacks `Read`, `Read(./.centaur-turn/**)` is added so it can.
    With `mcp_servers`, `prepare` also passes `--settings` with the `PreToolUse` hook that runs
    `tool-gate` on every MCP call ([Tool-call policy](mcp.md#tool-call-policy)).
-   The `audit-tool-calls` step then re-evaluates the agent's MCP calls against the same policy and
-   fails the turn, skipping everything below, if one would have been refused.
 3. `pr-details` builds the pull request title and body from the agent's optional `pr_title` and
    `pr_body` structured output (see below). `plan-pr` then decides where the changes land (see
    below). Unless the plan chose an existing pull request and `push-existing` updated it, or chose a

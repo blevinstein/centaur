@@ -42,7 +42,7 @@ workflow change is needed. Two steps receive it as `OPENROUTER_API_KEY`: `prepar
 before any poster call when it is unset, and the agent step, only when `prepare` reports image
 generation enabled (`image_generation` output). `mcp.json` holds only a `${NAME}` reference,
 which Claude Code expands from its own environment when it starts the server. The other steps
-(`audit-tool-calls`, `pr-details`, the push steps, `finish`, `notify-failure`) never get it.
+(`pr-details`, the push steps, `finish`, `notify-failure`) never get it.
 
 The key is always `OPENROUTER_API_KEY`; a config cannot name another variable, so it cannot route a
 different secret to openrouter.ai.

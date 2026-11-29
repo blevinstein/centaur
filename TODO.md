@@ -95,7 +95,7 @@ Every item here is **[HUMAN APPROVAL]**: do not start one without the maintainer
       tool only for selected IDs) with a `CallTool` Cedar action, evaluated per call by a Claude
       Code `PreToolUse` hook, failing closed. Design, the catalogue of ways a misconfiguration could
       grant too much, and the hardening steps (schema validation, literal lint, exit-2 hook
-      contract, post-run audit, settings isolation, dry-run command):
+      contract, settings isolation, dry-run command):
       [docs/proposals/mcp-tool-policy.md](docs/proposals/mcp-tool-policy.md). Built 2026-11-26 after a live probe of the hook (see the proposal). The gate is installed for any turn with MCP tools, built-in servers included, and `disableAllHooks: false` in its settings outranks a user-scope disable (probed 2026-11-28). Open follow-up: whether an agent with `Bash` can write the user-scope settings file mid-session past Claude Code's own path check.
 - [ ] Plan for long-running agent turns (>15 mins). Turns run on the runner, so the real limits are
       the job's `timeout-minutes` and cost, not a Lambda limit. This may happen if we are using MCP

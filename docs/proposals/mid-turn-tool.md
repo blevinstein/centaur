@@ -173,9 +173,7 @@ gets the same result with one fewer concept.
   `chat_tools.progress` has no gate, so to disable it set `progress: false`. The same live
   confirmation as chat-context slice 6 (denial reaches the agent as a tool error under
   `claude-code-action`) covers both.
-- **Audit.** The post-run `audit-tool-calls` step re-evaluates the agent's MCP calls against the
-  same policy, so a `post_update` call a policy would have refused fails the turn like any other.
-  The server also logs, to stderr and the job log, only a count (`centaur-chat: post_update #n`), never
+- **Logging.** The server logs, to stderr and the job log, only a count (`centaur-chat: post_update #n`), never
   the text or thread ID. The poster logs the bot, chat ID and result, never the text. Message
   content stays out of GitHub, as chat-context requires.
 - **Cedar attributes.** `post_update`'s argument is free text; policy can match its tool name, not
@@ -318,7 +316,6 @@ All without live calls:
 - **`prepare`:** `mcp.json` and `--allowedTools` for each combination of `scope` and `progress`; no
   server on scheduled and `/new` turns; a configured `centaur-chat` still fails the turn; the
   guidance block appears only with the flag.
-- **Gate:** a `forbid` on `CallTool` for the tool refuses it (the unit test used for the read tools),
-  and the audit flags a call a policy would have refused.
+- **Gate:** a `forbid` on `CallTool` for the tool refuses it (the unit test used for the read tools).
 - `yarn lint`, `yarn typecheck`, `yarn test`, `yarn lint:cfn`, `yarn bundle:lambda` (the MCP code
   stays out of the Lambda bundle, as AGENTS.md requires).
