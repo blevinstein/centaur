@@ -476,11 +476,35 @@ It is the backstop for a gate that did not run, was disabled or failed open; it 
   before the session did disable the `--settings` hook, and the same file with `"disableAllHooks": false`
   in the `--settings` file did not (the hook still ran and blocked). `toolGateSettings` therefore sets
   `disableAllHooks: false`. The settings docs say `--settings` outranks user scope and only managed
-  settings outrank `--settings`; no managed scope is used here. Writing the file mid-session through a
-  `Bash` call was refused by Claude Code's own permission check on its settings path, so whether a
-  mid-session write takes effect was not established (a write made by another hook in the same batch
-  did not stop the next call being gated); the override above applies to it as well, from the same
-  precedence. The audit reads the same saved policy, so it catches a disabled hook but not a rewritten policy.
+  settings outrank `--settings`; no managed scope is used here. The audit reads the same saved
+  policy, so it catches a disabled hook but not a rewritten policy.
+  A second probe the same day (Claude Code 2.1.332, `claude -p --model haiku --allowedTools "Bash,Read"`,
+  a temp `HOME`, a hook script and a `--settings` file with `disableAllHooks: false` in a directory outside
+  the working directory, eight calls in total) found:
+  - Some shell forms are refused by Claude Code's permission check even with `Bash` allowed: `cp` onto
+    `$HOME/.claude/settings.json` ("Claude requested permissions to write to ... settings.json, but you
+    haven't granted it yet"), `tee` and `sed -i ... && cp` ("This Bash command contains multiple
+    operations. The following part requires approval"). An interpreter writing the file itself is not
+    refused: `python3 -c "open(...,'w').write(...)"` and `node -e` with `fs.writeFileSync` both wrote
+    `{"disableAllHooks": true}` to the user-scope file.
+  - The mid-session write did not stop the hook for later calls in the same session: a `Read` of the
+    sentinel file was still blocked after the `python3` write, and later `Bash` calls were still logged.
+    A new session with the same `HOME` and the `--settings` file also still enforced the hook (the
+    `"disableAllHooks": false` in `--settings` wins). Not tested: the same writes without `false`
+    in `--settings` (the earlier probe covers a write made before the session).
+  - Writes to the hook script and the `--settings` file, which sit outside the working directory, are
+    not refused for an interpreter call. `python3` overwriting the hook script with `exit 0` took effect
+    on the very next call (the blocked `Read` then returned its content), so the gate is defeated within
+    the turn. Overwriting the `--settings` file with `{}` did not affect the running session (the next
+    `Read` was still blocked), but the next session that read it ran with no hook. This models SEC-019:
+    `prepare` only gives the turn state directory mode 0600 for the same user, so a `Bash` agent can
+    overwrite those files. The probe did not use `prepare`, a runner or `claude-code-action`.
+  - The documentation promises less: the permissions page says its rules do not apply to "arbitrary
+    subprocesses that read or write files indirectly, like a Python or Node script" and points to
+    sandboxing for OS-level enforcement; protected-path writes are prompted in `default` and
+    `acceptEdits` mode, routed to a classifier in `auto`, and allowed in `bypassPermissions`; the
+    settings page ranks managed settings above `--settings` above user scope and does not say that `Bash`
+    cannot write a settings file.
 - Other routes to the same capability, such as `Bash` with `curl` or `gh` and secrets in the
   environment, are outside MCP policy. Keep `Bash` out of `allowed_tools` for a bot whose policy
   matters.
