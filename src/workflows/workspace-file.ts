@@ -2,9 +2,16 @@ import { constants } from "node:fs";
 import { lstat, open, realpath, stat } from "node:fs/promises";
 import { isAbsolute, join, relative, sep } from "node:path";
 
+/** Cap for the prompt, instruction and guide files read from the trusted checkout. */
+export const TRUSTED_TEXT_MAX_BYTES = 1024 * 1024;
+
+const GIT_DIR = ".git";
+
 /** A hidden segment covers `.git`, the turn directory, the trusted checkout and dotfiles such as `.env`. */
 const hasHiddenSegment = (path: string) =>
   path.split(sep).some((segment) => segment.startsWith("."));
+
+const hasGitSegment = (path: string) => path.split(sep).includes(GIT_DIR);
 
 export interface WorkspacePathOptions {
   /** Allow hidden segments, for files such as `.centaur.yml` that the caller names itself. */
@@ -13,9 +20,9 @@ export interface WorkspacePathOptions {
 
 /**
  * The real path of the file `name` (relative to `workspace`), or undefined. The real path (after
- * symlinks) must be a regular file inside the real workspace, and without a hidden segment unless
- * `hidden`, so neither `..`, an absolute path nor a symlink reaches anything the agent could not
- * already commit.
+ * symlinks) must be a regular file inside the real workspace, without a hidden segment unless
+ * `hidden`, and never under `.git` (its config can hold the checkout's credentials), so neither
+ * `..`, an absolute path nor a symlink reaches anything the agent could not already commit.
  */
 export async function resolveInside(
   workspace: string,
@@ -27,6 +34,7 @@ export async function resolveInside(
   const real = await realpath(join(root, name));
   const inside = relative(root, real);
   if (inside === "" || inside.startsWith("..") || isAbsolute(inside)) return undefined;
+  if (hasGitSegment(inside) || hasGitSegment(relative(root, join(root, name)))) return undefined;
   if (!hidden && (hasHiddenSegment(inside) || hasHiddenSegment(relative(root, join(root, name))))) {
     return undefined;
   }
@@ -78,4 +86,18 @@ export async function readWorkspaceFile(
   } finally {
     await handle.close();
   }
+}
+
+/**
+ * The UTF-8 text of `file`, a path under the trusted checkout `root` that a config value or the
+ * repository names (hidden folders such as `.centaur` allowed), read with `readWorkspaceFile`'s
+ * checks: a symlink is followed only to a plain file that stays inside `root`.
+ */
+export async function readTrustedText(
+  root: string,
+  file: string,
+  maxBytes = TRUSTED_TEXT_MAX_BYTES,
+) {
+  const { bytes } = await readWorkspaceFile(root, relative(root, file), maxBytes, { hidden: true });
+  return bytes.toString("utf8");
 }

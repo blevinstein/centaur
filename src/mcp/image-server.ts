@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, writeFile } from "node:fs/promises";
+import { lstat, mkdir, writeFile } from "node:fs/promises";
 import { extname, join } from "node:path";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
@@ -89,6 +89,15 @@ export function createImageServer(deps: ImageServerDeps) {
     return `data:${type};base64,${read.bytes.toString("base64")}`;
   };
 
+  const ensureOutputDir = async () => {
+    await mkdir(outputDir).catch((error: NodeJS.ErrnoException) => {
+      if (error.code !== "EEXIST") throw error;
+    });
+    if (!(await lstat(outputDir)).isDirectory()) {
+      throw new SafeError(`${IMAGE_OUTPUT_DIR} must be a real directory, not a link or a file`);
+    }
+  };
+
   const save = async ({ bytes, mediaType }: { bytes: Buffer; mediaType: string }) => {
     const extension = OUTPUT_EXTENSIONS[mediaType];
     if (!extension || bytes.length === 0 || bytes.length > IMAGE_MAX_BYTES) {
@@ -128,6 +137,7 @@ export function createImageServer(deps: ImageServerDeps) {
         );
       }
       const references = inputs && (await Promise.all(inputs.map(toDataUrl)));
+      await ensureOutputDir();
       calls += 1;
       const n = Math.min(args.n ?? 1, deps.maxImages - images);
       const result = await requestImages(
@@ -138,7 +148,6 @@ export function createImageServer(deps: ImageServerDeps) {
           ...(deps.timeoutMs && { timeoutMs: deps.timeoutMs }),
         },
       );
-      await mkdir(outputDir, { recursive: true });
       const lines: string[] = [];
       for (const image of result.images.slice(0, n)) lines.push(await save(image));
       if (result.cost === undefined) costUnknown = true;

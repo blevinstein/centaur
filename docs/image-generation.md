@@ -66,7 +66,8 @@ It exists for every turn kind, with or without a thread. It is runner-only: its 
 | `edit_image` | the same plus `inputs`: 1 to 4 workspace paths of png, jpeg or webp files | the saved paths |
 
 Files are written to `centaur-images/image-<time>-<id>.<ext>` in the workspace; names are always
-generated. `edit_image` reads inputs only through the outbound-file path rules (a regular file
+generated. If `centaur-images/` exists as anything but a real directory (for example a symlink the
+agent made), the tools refuse with an error before calling the API. `edit_image` reads inputs only through the outbound-file path rules (a regular file
 with one link, inside the workspace, no hidden segment, no symlink escape, at most `OUTBOUND_FILE_BYTES`).
 `centaur-images/` is never committed by `finish` (`NEVER_COMMITTED`, `src/workflows/push.ts`); to
 commit an image, copy it to a tracked path.

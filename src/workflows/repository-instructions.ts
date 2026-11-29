@@ -1,5 +1,6 @@
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join, relative } from "node:path";
+import { readTrustedText } from "./workspace-file.js";
 
 /** The repository guides, in order of preference. */
 export const REPOSITORY_GUIDES = ["AGENTS.md", "CLAUDE.md"];
@@ -20,15 +21,16 @@ export interface RepositoryInstructionsInstall {
   includeRepoRoot: boolean;
 }
 
-const readIfPresent = (path: string) =>
-  readFile(path, "utf8").catch((error: NodeJS.ErrnoException) => {
-    if (error.code === "ENOENT") return undefined;
-    throw error;
-  });
+const absentAsUndefined = (error: NodeJS.ErrnoException) => {
+  if (error.code === "ENOENT") return undefined;
+  throw error;
+};
+
+const readIfPresent = (path: string) => readFile(path, "utf8").catch(absentAsUndefined);
 
 async function firstGuide(repoDir: string, dir: string) {
   for (const name of REPOSITORY_GUIDES) {
-    const text = await readIfPresent(join(dir, name));
+    const text = await readTrustedText(repoDir, join(dir, name)).catch(absentAsUndefined);
     if (text !== undefined) return { path: relative(repoDir, join(dir, name)), text };
   }
   return undefined;

@@ -1,5 +1,5 @@
-import { cp, mkdir, readdir, readFile, rm } from "node:fs/promises";
-import { join } from "node:path";
+import { cp, mkdir, readdir, readFile, realpath, rm } from "node:fs/promises";
+import { isAbsolute, join, relative } from "node:path";
 import { parse } from "yaml";
 
 /** The longest `description` Claude Code keeps in its skill listing. */
@@ -16,6 +16,8 @@ export interface SkillInstall {
   sourceDir: string | undefined;
   /** The trusted checkout's `.claude/skills`; undefined when consumer skills are off. */
   consumerDir?: string | undefined;
+  /** The trusted checkout; `consumerDir` must resolve to a place inside it. */
+  consumerRoot?: string | undefined;
   /** The config's `allowed_tools`: the most a consumer skill's `allowed-tools` may name. */
   allowedTools?: string[];
 }
@@ -83,6 +85,7 @@ export async function installSkills({
   home,
   sourceDir,
   consumerDir,
+  consumerRoot,
   allowedTools = [],
 }: SkillInstall) {
   const installed: InstalledSkills = { builtin: [], consumer: [] };
@@ -99,6 +102,13 @@ export async function installSkills({
     }
   }
   if (!consumerDir) return installed;
+  const real = await realpath(consumerDir).catch(() => undefined);
+  if (real && consumerRoot) {
+    const inside = relative(await realpath(consumerRoot), real);
+    if (inside.startsWith("..") || isAbsolute(inside)) {
+      throw new Error("The consumer skills folder resolves to a place outside the checkout");
+    }
+  }
   for (const entry of await directories(consumerDir)) {
     const { name } = entry;
     const problem = entry.isSymbolicLink()

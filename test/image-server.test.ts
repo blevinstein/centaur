@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { readdir, readFile, symlink } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { IMAGES_URL } from "../src/mcp/image-client.js";
@@ -257,5 +257,38 @@ describe("edit_image", () => {
 
     expect(result).toMatchObject({ isError: true });
     expect(requests).toEqual([]);
+  });
+});
+
+describe("the output directory", () => {
+  it("refuses a link to a directory outside the workspace and writes nothing through it", async () => {
+    const { root, outside } = await workspaceWithUnsafePaths();
+    await symlink(outside, join(root, IMAGE_OUTPUT_DIR));
+    const { call, requests } = await setup([], {}, { workspace: root });
+
+    const result = await call("generate_image", { prompt: "x" });
+
+    expect(result).toMatchObject({ isError: true });
+    expect(result.text).toContain("real directory");
+    expect(await readdir(outside)).toEqual(["sentinel.png", "sentinel.txt"]);
+    expect(requests).toEqual([]);
+  });
+
+  it("refuses a regular file in its place", async () => {
+    const { call } = await setup([], { [IMAGE_OUTPUT_DIR]: "not a directory" });
+
+    const result = await call("generate_image", { prompt: "x" });
+
+    expect(result).toMatchObject({ isError: true });
+    expect(result.text).toContain("real directory");
+  });
+
+  it("reuses a real directory that already exists", async () => {
+    const { call, saved } = await setup([], { [`${IMAGE_OUTPUT_DIR}/earlier.png`]: "old" });
+
+    const result = await call("generate_image", { prompt: "x" });
+
+    expect(result.isError).toBe(false);
+    expect(await saved()).toHaveLength(2);
   });
 });

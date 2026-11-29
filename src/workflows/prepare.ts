@@ -1,4 +1,4 @@
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, rm, writeFile } from "node:fs/promises";
 import { basename, join, relative } from "node:path";
 import {
   type CentaurConfig,
@@ -78,6 +78,7 @@ import {
   writeToolPolicy,
   writeTurnState,
 } from "./turn-state.js";
+import { readTrustedText, resolveInside } from "./workspace-file.js";
 
 export const TURN_DIR = ".centaur-turn";
 export const PROMPT_FILE = `${TURN_DIR}/prompt.md`;
@@ -278,12 +279,13 @@ async function scheduledTurn(
   instructions: Instructions,
   directory: string,
   name: string,
+  configRoot: string,
   rootDir: string,
   executionMode: ExecutionMode,
 ): Promise<Turn> {
   const prompt = config.prompts[name];
   if (!prompt) throw new Error(`The Centaur config defines no prompt named "${name}"`);
-  const scheduledTask = await readFile(join(rootDir, prompt.file), "utf8");
+  const scheduledTask = await readTrustedText(configRoot, join(rootDir, prompt.file));
   const persistent = await persistentContext(deps, config, directory, prompt);
   const targets = await promptTargets(deps, config, executionMode);
   return {
@@ -657,7 +659,7 @@ export async function prepare(deps: PrepareDeps): Promise<PrepareOutputs> {
   if (deps.promptName && deps.comment) {
     throw new Error("a turn is either a scheduled prompt or a pull request comment, not both");
   }
-  const instructions = await loadInstructions(rootDir, config.instructions);
+  const instructions = await loadInstructions(configRoot, rootDir, config.instructions);
   const executionMode: ExecutionMode = deps.comment
     ? "pull_request"
     : await committedExecutionMode(configRoot, deps.root);
@@ -668,6 +670,7 @@ export async function prepare(deps: PrepareDeps): Promise<PrepareOutputs> {
         instructions,
         directory,
         deps.promptName,
+        configRoot,
         rootDir,
         executionMode,
       )
@@ -679,6 +682,7 @@ export async function prepare(deps: PrepareDeps): Promise<PrepareOutputs> {
     home: deps.home,
     sourceDir: config.skills.builtin ? deps.skillsDir : undefined,
     consumerDir: config.skills.consumer ? join(rootDir, CONSUMER_SKILLS_DIR) : undefined,
+    consumerRoot: configRoot,
     allowedTools: config.allowed_tools,
   });
   await installRepositoryInstructions({
@@ -785,6 +789,12 @@ export async function prepare(deps: PrepareDeps): Promise<PrepareOutputs> {
       : undefined;
   const trustedRoot = threadBranch?.configRoot ?? deps.configRoot;
   const personaPath = join(rootDir, config.persona);
+  if (
+    (await exists(personaPath)) &&
+    !(await resolveInside(configRoot, relative(configRoot, personaPath), { hidden: true }))
+  ) {
+    throw new Error(`persona (${config.persona}) is not a plain file inside the checkout`);
+  }
   const persona = (await exists(personaPath))
     ? trustedRoot
       ? join(trustedRoot, relative(configRoot, personaPath))

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
-import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { CentaurConfig } from "../config/index.js";
+import { readTrustedText } from "./workspace-file.js";
 
 export const INSTRUCTION_KINDS = ["chat", "chat_tools", "comment", "scheduled", "silence"] as const;
 
@@ -18,7 +18,9 @@ export const DEFAULT_INSTRUCTIONS: Instructions = {
   silence: bundled("silence"),
 };
 
+/** Reads each override from `dir`, a folder of the trusted checkout `root`. */
 export async function loadInstructions(
+  root: string,
   dir: string,
   overrides: CentaurConfig["instructions"],
 ): Promise<Instructions> {
@@ -26,7 +28,7 @@ export async function loadInstructions(
     INSTRUCTION_KINDS.map(async (kind) => {
       const path = overrides[kind];
       if (!path) return [kind, DEFAULT_INSTRUCTIONS[kind]] as const;
-      const text = (await readFile(join(dir, path), "utf8")).trim();
+      const text = (await readTrustedText(root, join(dir, path))).trim();
       if (!text) throw new Error(`instructions.${kind} (${path}) is empty`);
       return [kind, text] as const;
     }),
