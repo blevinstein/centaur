@@ -134,8 +134,8 @@ The rest is accepted on the conditions above, and none of it is planned work:
   fine-grained token for the action, or moving the push and `finish` into a trusted job and leaving
   the agent a read-only job with only the model key, would close it.
 - **Remaining git config.** `url.<base>.insteadOf`, `http.*` and other keys that redirect the push,
-  and filter drivers named by a committed `.gitattributes`, are not overridden. The same job split
-  closes them.
+  and filter drivers named by a committed `.gitattributes`, are not overridden. A job split would
+  close them; it was considered and not adopted ([job-split.md](job-split.md)), so they stay accepted.
 - **`Bash` itself.** Sandboxing it (Claude Code's filesystem and network allowlists through
   `--settings`) would limit most of the above; see [Hardening 2](#hardening-2-sandbox-bash), which
   is evaluated but not built.

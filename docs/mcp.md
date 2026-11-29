@@ -472,7 +472,8 @@ hook runs `centaur-workflow tool-gate` with the call on stdin and a 15 second ti
   by itself: the `--settings` file sets `disableAllHooks: false`, which outranks user scope (only
   managed settings outrank `--settings`; none is used here), so `toolGateSettings` keeps that value.
   Keep `Bash` out of `allowed_tools` for a bot whose `CallTool` policy matters. A read-only copy of the hook files would not help: the same
-  user can restore the mode. The full fix is the job split (`centaur-9af.7`).
+  user can restore the mode. A job split that would close it was considered and not adopted
+  ([job-split.md](proposals/job-split.md)); the residual is accepted.
   Probe details (a second run the same day, Claude Code 2.1.332, `claude -p --model haiku --allowedTools "Bash,Read"`,
   a temp `HOME`, a hook script and a `--settings` file with `disableAllHooks: false` in a directory outside
   the working directory, eight calls in total) found:

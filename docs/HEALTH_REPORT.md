@@ -18,7 +18,8 @@ The main risks now fall into three groups:
 - **The agent and the trusted steps share one runner.** An agent with `Bash` can write the files
   and environment that the later trusted steps (the MCP audit, the push and finish steps) and the
   tool gate read: `GITHUB_ENV`, the turn state directory, the built CLI (SEC-006, SEC-016 (accepted),
-  SEC-019). The full fix is the job split already tracked as `centaur-9af.7`.
+  SEC-019). The job split that would close them was considered and not adopted
+  ([job-split.md](proposals/job-split.md)); the residual is accepted and documented.
 - **Operator controls that a consumer config can still step around.** Shared session storage is
   still not isolated per repository (SEC-002).
 - **Continuous deployment.** Merging to `main` is still equivalent to administering the stack
@@ -56,7 +57,7 @@ findings are grouped at the end. Fixed and wontfix findings are listed in each a
 | REL-006 | medium | `finish` writes the processed marker after posting the reply, unguarded | S | fixed | fix |
 | SEC-007 | medium | Inspection role is broader than read-only inspection needs | S | open (documented) | decide |
 | SEC-006 | medium | Post-agent git steps trust agent-writable state | S | partly done | fix |
-| SEC-019 | medium | Tool-gate policy, hook settings and entry script are agent-writable | S | confirmed (documented) | job split |
+| SEC-019 | medium | Tool-gate policy, hook settings and entry script are agent-writable | S | confirmed (documented) | accepted |
 | DOCS-004 | medium | `TODO.md` and Beads both claim to be the tracker | M | open | decide |
 | ARCH-004 | medium | Two `ParameterStore` implementations | M | open | decide |
 | ARCH-005 | medium | Three hand-rolled GitHub REST clients | M | open | decide |
@@ -181,11 +182,11 @@ Detail for every open finding in this area is in the private addendum.
   asserts none runs.
 - **Remaining gap:** repository config stays enabled because the checkout stores the push
   credential through an include, so a `filter.<name>.clean` driver selected by a `.gitattributes`
-  file can still run during `git add`, and `git` itself still runs next to agent-written files. The
-  full fix is the job split.
+  file can still run during `git add`, and `git` itself still runs next to agent-written files. A
+  job split would close it; it was considered and not adopted ([job-split.md](proposals/job-split.md)),
+  so this is an accepted residual.
 - **Impact:** code the agent plants could run in the trusted finish steps.
-- **Tracking:** the full fix is `centaur-9af.7`; see also SEC-016 and SEC-019, which have the same
-  root cause.
+- **Tracking:** see also SEC-016 and SEC-019, which have the same root cause.
 
 #### SEC-007: Inspection role is broader than read-only inspection needs
 
@@ -304,8 +305,9 @@ Detail for every open finding in this area is in the private addendum.
   replaced. `GITHUB_PATH` allows the same with `node`. The Write tool is limited to the workspace,
   so this needs `Bash`.
 - **Recommendation:** compute the CLI path in each step from `github.action_path` through a
-  step-level `env:` value instead of `$GITHUB_ENV`. The job split (`centaur-9af.7`) is the full fix,
-  because `GITHUB_PATH` and the built `dist/` stay reachable on a shared runner.
+  step-level `env:` value instead of `$GITHUB_ENV`. Only a job split would remove the rest (`GITHUB_PATH`
+  and the built `dist/` stay reachable on a shared runner); it was considered and not adopted
+  ([job-split.md](proposals/job-split.md)), so that remainder is accepted.
 
 #### SEC-017: MCP `pinned` check and policy ignore a server's `env`
 
@@ -368,7 +370,7 @@ Detail for every open finding in this area is in the private addendum.
 #### SEC-019: Tool-gate policy, hook settings and entry script are agent-writable
 
 - **Severity / confidence / effort:** medium / confirmed (probed 2026-11-28) / S
-- **Status:** confirmed; mitigation documented, full fix is the job split (first seen 2026-11-26, probed 2026-11-28)
+- **Status:** confirmed; mitigation documented, residual accepted (first seen 2026-11-26, probed 2026-11-28)
 - **Evidence:**
   - `src/workflows/prepare.ts` writes `tool-policy.json` and the hook settings file under
     `$RUNNER_TEMP/centaur-turn` (`src/workflows/turn-state.ts`) with mode 0600, owned by the same
@@ -383,7 +385,8 @@ Detail for every open finding in this area is in the private addendum.
 - **Mitigation:** documented ([mcp.md](mcp.md#tool-call-policy)): the per-call gate does not hold when
   `Bash` (or another interpreter tool) is in `allowed_tools`, so keep it out for a bot whose policy
   matters. A read-only copy of the hook files would not help, since the same user can chmod it back.
-  The full fix is the job split (`centaur-9af.7`).
+  A job split would close it; it was considered and not adopted ([job-split.md](proposals/job-split.md)),
+  so the residual is accepted.
 - **Notes:** same root cause as SEC-006 and SEC-016. The 0600 mode protects from other users only.
 
 #### SEC-020: Name-prefix IAM scoping and the legacy deploy subject (suspicion)
