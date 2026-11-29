@@ -1,6 +1,8 @@
 # Turn lease: serializing a bot's turns in the Lambda layer
 
-Status: proposal, nothing built (bead centaur-02f). No code, workflow or infra file changed. Live
+Status: no lease and no ledger. The per-bot group is the only serializer, and a lost turn is
+recovered by resending the message (the 👀 reaction stays on an unanswered message, so the loss is
+visible). Only the tests that pin the behavior below were built; the ledger, the sweeper and the lease (slices 2-6) are not adopted. Live
 Actions behavior and the live table were not inspected; every GitHub semantic below is taken from
 this repository's docs, not tested.
 
@@ -16,21 +18,20 @@ is left is narrower (see [What can be lost or answered twice](#what-can-be-lost-
 a run cancelled past the cap or by hand before it started, a turn that times out or is cancelled
 mid-run, a failed marker write that answers twice, and wasted no-op runs.
 
-**Recommendation: option (c), staged. Keep the GitHub group as the only serializer. Add a per-message
-dispatch ledger in the Lambda layer, cleared by the existing `unreact` call, and later a bounded
-sweeper that re-dispatches entries that vanished without a trace.** Do not build a lease now.
+**Decision: no lease and no ledger. Keep the GitHub group as the only serializer.** A per-message
+dispatch ledger was built and dropped: nothing read it, a sweeper would need a new state port and an
+EventBridge rule, and the one real loss (a run cancelled while pending) is rare and visible, because
+the message keeps its 👀 reaction and the maintainer resends it.
 
 Why not the lease: it must serialize turns that run for up to 30 minutes in a runner the Lambda cannot
 see. Releasing it needs the runner to call the poster on every exit path, and a runner that dies
 leaves the bot blocked until a TTL passes (long, because a healthy turn runs 30 minutes; a short TTL
 needs a heartbeat that itself can fail). It adds two deploy-order constraints and a second source of
 truth beside GitHub's group, which must stay as a safety net anyway, so there would be two
-serializers that can disagree. All of that buys only the residual cases above, and the ledger covers
-the one real loss (a run that vanished) with a smaller blast radius.
+serializers that can disagree. All of that buys only the residual cases above.
 
-The lease becomes worth it only if the maintainer wants a property the group cannot give: per-thread
-parallelism within a bot, or running on GitHub Enterprise Server (no `queue: max`). See
-[Open decisions](#open-decisions).
+The lease would become worth reconsidering only for a property the group cannot give: per-thread
+parallelism within a bot, or running on GitHub Enterprise Server (no `queue: max`).
 
 ## How turns are serialized today
 
@@ -105,13 +106,15 @@ re-dispatches itself and exits.
   if the group is removed, which loses GitHub's queue and the cap.
 - Complexity: lower than (a) but adds nothing while the group stays.
 
-### (c) Keep the group; recover what vanishes (recommended)
+### (c) Keep the group; recover what vanishes (considered, not adopted)
 
 The group serializes. Add a Lambda-side record of "dispatched, not yet answered or failed" per
 message, cleared by the existing `unreact` call (`poster.ts:357`, called by `finish` and
 `notify-failure` for every processed message, `reactions.ts`). A record that survives past a grace
 period was never reached by any run's `finish` or failure path: the run was cancelled while pending or
-the runner vanished without the timeout job. A bounded sweeper re-dispatches it.
+the runner vanished without the timeout job. A bounded sweeper re-dispatches it. Not adopted: the
+sweeper needs a per-bot listing the state port lacks and an EventBridge rule, for a loss the
+maintainer recovers by resending.
 
 - Latency and minutes: unchanged on the happy path; one extra Lambda write per message and one delete
   per processed message. A re-dispatch costs one run, only after a loss.
@@ -119,8 +122,8 @@ the runner vanished without the timeout job. A bounded sweeper re-dispatches it.
   causes one spurious re-dispatch per attempt cap, harmless because the marker makes it a no-op. Loops
   are bounded by an attempt cap and by clearing on failure: a timeout or failure clears the record
   (`unreact` runs in `notify-failure`), so a poison message is reported once, not retried forever.
-- Complexity: lowest of the three for the first slice (a write and a delete); the sweeper needs a way
-  to list records, which `StateAdapter` lacks (see [Data model](#data-model)).
+- Complexity: lowest of the three for the first step (a write and a delete); the sweeper needs a way
+  to list records, which `StateAdapter` lacks.
 
 | | (a) receiver queue | (b) runner lease | (c) ledger and sweeper |
 |---|---|---|---|
@@ -135,7 +138,7 @@ the runner vanished without the timeout job. A bounded sweeper re-dispatches it.
 
 ## Lease design, if the maintainer wants it anyway
 
-Kept here so the choice is informed; the recommendation is not to build it.
+Kept here so the choice is informed; it is not built.
 
 ### Data model
 
@@ -204,42 +207,7 @@ against an old Lambda and an old runner against a new Lambda.
   (a payload field set by the new receiver and echoed back), or fall back to the group alone.
 - Migration: none for data; turn on per bot behind a stack parameter, deploy Lambda first, then runner.
 
-This two-way compatibility is most of why the lease costs more than option (c), whose ledger is
-write-only for an old runner (the `unreact` call already exists) and ignored by an old Lambda.
-
-## Recommended design: dispatch ledger, then sweeper
-
-### Ledger
-
-- **Key** `dispatched:<messageId>` under `bot:<bot>:` (per bot, so no cross-bot reach). The message ID
-  is already unique per thread; a Telegram message ID is only unique per chat, so key by
-  `<threadKey>:<messageId>` (`src/thread-key.ts`, no raw thread ID in a key).
-- **Value** `{ threadId, messageId, at, attempts }`. **TTL** a few hours, longer than the sweep grace,
-  shorter than the history window.
-- **Writer** the receiver, immediately after a successful `dispatchMessage`. Written after, so a failed
-  dispatch leaves no record and redelivery handles it; the record is only for dispatches GitHub
-  accepted. The resume dispatches (MCP, access) write it too.
-- **Clear** the poster's `unreact` handler deletes `dispatched:<threadKey>:<id>` for each message ID it
-  receives, in the same call, whether it removed the reaction or not. Every turn path already calls
-  `unreact` for its processed messages, including `notify-failure` and the `notify-timeout` job.
-- **Atomicity** none needed: one key per message, one writer, deletes by exact key. No counter, no
-  list, no compare. The `attempts` field is read-modify-write by one sweeper at a time (see below).
-
-### Sweeper (later slice)
-
-A scheduled Lambda (or the receiver on the next message) lists a bot's records older than a grace
-period (longer than `timeout-minutes` plus queue wait), re-dispatches the oldest, and bumps `attempts`;
-past a small cap it stops and sends the admin the existing failure notice instead. Listing by key prefix
-is not a `StateAdapter` operation, so the sweeper depends on the `CounterStore`/`SlotStore` port
-proposed in [state-model](state-model.md) (a `Query` on the `bot:<bot>:#kv#dispatched:` partition
-prefix is not available either: every record has its own `pk`, so the port would need a per-bot index
-item, or the table needs a sort-key layout change). This is the main unresolved cost; if it is not
-acceptable, stop after slice 2 and treat the ledger as an observability aid for `centaur chat tail`.
-
-### Effect on minutes and latency
-
-Happy path: none beyond two table calls per message. Reduces nothing in no-op runs (not a goal;
-coalescing would need the lease). A recovered loss costs one run and the grace period of latency.
+This two-way compatibility is most of why the lease costs more than leaving the group alone.
 
 ## Tests
 
@@ -248,54 +216,9 @@ and `holdStaleVerdicts` (`test/helpers/access-fixtures.ts`) pause both sides wit
 tests must not use `acquireLock` as a synchronization probe or sleep past a TTL (fake `Date`,
 AGENTS.md).
 
-- Ledger write after a successful dispatch and not after a failed one (fake dispatcher that throws).
-- `unreact` clears the record for each ID, including when removing the reaction fails.
-- A burst: N messages, one `unreact` of N IDs leaves no records.
-- Sweeper: a record past grace is re-dispatched once, `attempts` is capped, a cleared record is not
-  re-dispatched; two sweepers racing (hold both reads, as `holdStaleVerdicts`) re-dispatch at most
-  one extra no-op turn, which the marker absorbs.
-- Interleaving tests for the marker semantics today (message arriving during a turn stays pending; a
-  failed marker write answers twice) belong in slice 1; they pin the table above. Real DynamoDB
-  behavior of the record goes in a `*.dynamo.test.ts`. No test reads a workflow file's literals
-  (AGENTS.md).
-
-## Security
-
-- Records are per bot (`bot:<bot>:` prefix), so one bot cannot read, clear or starve another's. The
-  poster derives the bot from the verified OIDC claim and the thread (`requireCaller`), and `unreact`
-  already requires the caller; a repository can clear only records of messages in its own bot's
-  threads.
-- A repository that never calls `unreact` leaves records that the sweeper re-dispatches up to the
-  attempt cap, so it can spend only its own repository's Actions minutes and its own admin's notices.
-  Dispatch goes to the bot's bound repository only.
-- The ledger holds thread key and message ID, no message text, and keeps raw thread IDs out of
-  key names. It is within the inspection role's existing table read (SEC-007 lists the table's
-  contents); the `threadId` value is the same data `thread-state` already holds.
-- With the lease option: a never-releasing repository blocks only its own bot until TTL.
-
-## Slices
-
-| # | Slice | Size | Independent | Needs approval |
-|---|---|---|---|---|
-| 1 | Tests that pin today's behavior (burst, marker failure, cancel before marker, duplicate dispatch) and correct the REL-018 note about serialization | S | yes | no |
-| 2 | Ledger: receiver writes after dispatch, poster `unreact` clears; no sweeper | S | yes; old runner and old Lambda both work | no |
-| 3 | `chat tail` or a CLI command shows records older than the grace period | S | after 2 | no |
-| 4 | Per-bot index port (from state-model slice 1 or 2) so records can be listed | M | after 2 | no |
-| 5 | Sweeper: bounded re-dispatch, admin notice at the cap | M | after 4 | **[HUMAN APPROVAL]** (EventBridge rule, CFN, DeployPolicy check) |
-| 6 | Lease (a), only if per-thread parallelism or GHES is wanted | L | after 2 | yes |
-
-## Open decisions
-
-1. Is silent loss of a cap-cancelled or hand-cancelled pending run worth a sweeper (slice 5), or is
-   a visible `chat tail`/CLI listing (slice 3) enough? It needs a per-bot listing the table lacks.
-2. Is per-thread parallelism within a bot wanted? It is the one thing only a lease or a per-thread
-   group buys, but turns share the repository and thread branches today (`docs/workflows.md`), so it
-   needs an isolation design first. Without it, option (c) stands.
-3. Should a timed-out or cancelled turn retry once instead of notifying only? It risks repeating
-   side effects (pull requests, posts); the ledger clears on failure so today's behavior is kept.
-4. Is GitHub Enterprise Server a target? It has no `queue: max`, and the whole current design assumes
-   it.
-5. The attempt cap and grace period values (decided with the code, not here).
+- `test/workflow-turn-matrix.test.ts` pins the marker semantics of the table above (a burst answered
+  once, one `unreact` of every processed message, a failed marker write answering twice). No test
+  reads a workflow file's literals (AGENTS.md).
 
 ## What I could not verify
 
@@ -307,10 +230,3 @@ AGENTS.md).
   runner's `read` always sees it; a race there would skip a message that the marker then covers.
 - **Whether the poster can rebuild an SDK `Lock` from `{threadId, token}`** and extend or release it
   across Lambda invocations; `extendLock` and `releaseLock` read only those fields in the adapter source.
-- **Which turn paths skip `unreact`** (for example a turn whose `relevant` messages were all filtered):
-  a record that is never cleared costs one harmless re-dispatch, but the count was not measured.
-- **Live table size and write cost** of one extra item per message; not measured, small by
-  construction (pay per request).
-- **Whether the CD deploy role can add an EventBridge rule**; AGENTS.md says to check `DeployPolicy`.
-- **Lambda concurrency on the receiver**: whether two containers can both read a record at once is
-  assumed possible and handled by the marker.

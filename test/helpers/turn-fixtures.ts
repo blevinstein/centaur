@@ -250,3 +250,17 @@ export const failingStore =
       throw new Error("s3 down");
     },
   });
+
+/** Writes the agent's reply for a prepared turn and runs `finish`, optionally with its marker write failing. */
+export async function replyToTurn(
+  turn: Awaited<ReturnType<typeof setup>>,
+  failing?: "writeMarker",
+) {
+  await turn.writeExecution({ structured_output: { reply: "Hello." } });
+  await finish({
+    stateDir: turn.stateDir,
+    executionFile: turn.executionFile,
+    poster: turn.aws.poster,
+    storeFor: failing ? failingStore(turn.aws.storeFor, failing) : turn.aws.storeFor,
+  });
+}
