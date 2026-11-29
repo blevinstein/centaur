@@ -205,6 +205,8 @@ Every item here is **[HUMAN APPROVAL]**: do not start one without the maintainer
       decide an MCP request and then `approver leave`. Not run yet: it needs a second account. The
       admin-only and MCP approval flows are verified live; this one has not been run, so until it
       is, the approver feature ([docs/approvers.md](docs/approvers.md)) is covered by tests only.
+      Deferred (2026-11-29): blocked on a second chat account, which the maintainer does not have.
+      Do not dispatch or raise tasks that need one; file any such check as deferred.
 - [x] Optional: `centaur mcp approve <bot> <server>` pre-approves the exact definition in the
       default-branch config before its first turn (decision 9 of
       [docs/mcp-allowlist.md](docs/mcp-allowlist.md)). Writes the existing approval record; deploys
