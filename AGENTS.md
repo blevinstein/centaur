@@ -174,7 +174,10 @@
   A read-then-delete on a shared key (replacing a stale slot) takes a short-lived `setIfNotExists`
   lock and re-checks the state while holding it (`lockReclaim`, `src/lambda/access-request-store.ts`);
   a caller that loses the lock backs off instead of waiting. Test it by holding both verdicts until
-  both callers have read (`holdStaleVerdicts`, `test/helpers/access-fixtures.ts`).
+  both callers have read (`holdStaleVerdicts`, `test/helpers/access-fixtures.ts`). A slot whose
+  decision is claimed is stale only once the claim is `DECISION_GRACE_MS` old, so a raiser never
+  replaces the slot of a decider still applying (`suspendWhileApplying`,
+  `test/helpers/mcp-approvals-fixtures.ts`).
 - A check added to `scripts/deploy.sh` is tested against the CD job's tree (an untracked
   `lambda.zip`, an ignored parameters file) in a throwaway `git clone` with a stub `aws` on `PATH`,
   not only against a clean local tree; the script refuses modified tracked files and tags the stack

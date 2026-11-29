@@ -140,6 +140,17 @@ describe("a suspend call racing a decision", () => {
 
     expect(h.dispatcher.dispatch).toHaveBeenCalledOnce();
   });
+
+  it("raises no second request while the decision is claimed and not yet stored", async () => {
+    const h = await mcpApprovalsPoster();
+    await h.statuses();
+
+    expect(await h.suspendWhileApplying()).toEqual({ servers: { linear: "pending" } });
+
+    expect(h.adminPost).toHaveBeenCalledOnce();
+    expect(h.dispatcher.dispatch).toHaveBeenCalledOnce();
+    expect(await h.store.claimSubject("mcp", MCP_SUBJECT)).toBe(true);
+  });
 });
 
 describe("a call that does not suspend", () => {

@@ -61,7 +61,7 @@ Lambda that the runner calls; the runner and CLI never touch the table except `c
 | `access-subject-reclaim:<kind>:<subjectId>` | B | `:60,133` | `true` | 30 s | same | hand-built lock (REL-017) |
 | `access-notice:<kind>:<subjectId>` | B | `:62,145` | `true` | request TTL | same | `setIfNotExists` once-only |
 | `access-request-message:<channel>:<msgId>` | B | `:61,162` | request id | 7 d | same / reaction handler | secondary index (message to request) |
-| `access-request-claim:<id>` | B | `:58,176` | verdict | 7 d | deciders / deciders | `setIfNotExists` single-use; `delete` to release (no compare) |
+| `access-request-claim:<id>` | B | `:58,176` | verdict and claim time | 7 d | deciders / deciders | `setIfNotExists` single-use; `delete` to release (no compare) |
 | `denied:<kind>:<subjectId>` | B | `:65,168` | `{at, approver}` | 7 d | deciders / receiver | none |
 | `access-request-rate` (list) | B | `:68,86` | epoch ms, `maxLength` 10 | header 1 h | receiver / receiver | list-as-counter (`overLimit` then `recordRequest`, not atomic) |
 | `admin-claim-failures:<hash>` | B | `admin-claims.ts:18,70-77` | number | until claim expiry | receiver / receiver | **counter** via get+set (REL-011) |

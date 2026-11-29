@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { DECISION_GRACE_MS } from "../src/lambda/access-request-store.js";
 import { MAX_APPROVERS } from "../src/lambda/approvers.js";
 import {
   ADMIN_ID,
@@ -79,14 +80,41 @@ describe("the pending slot after a decision", () => {
 });
 
 describe("a pending slot left behind", () => {
-  it("is replaced when it points at a decided request", async () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("is replaced when it points at a request decided longer than the grace period ago", async () => {
+    vi.useFakeTimers();
     const h = await accessHarness();
     await strandedMcpSlot(h, { decided: true });
+    vi.advanceTimersByTime(DECISION_GRACE_MS);
 
     expect(await h.requestMcp(mcpInput())).toBe("raised");
 
     expect(h.adminPost).toHaveBeenCalledOnce();
     expect(await h.store.claimSubject("mcp", MCP_SUBJECT)).toBe(false);
+  });
+
+  it("is kept while the decision it points at was claimed within the grace period", async () => {
+    vi.useFakeTimers();
+    const h = await accessHarness();
+    await strandedMcpSlot(h, { decided: true });
+    vi.advanceTimersByTime(DECISION_GRACE_MS - 1);
+
+    expect(await h.requestMcp(mcpInput())).toBe("pending");
+
+    expect(h.adminPost).not.toHaveBeenCalled();
+  });
+
+  it("is replaced at once when the decision claim carries no claim time", async () => {
+    const h = await accessHarness();
+    const request = await strandedMcpSlot(h);
+    await h.state.set(`access-request-claim:${request.id}`, "approve", h.store.ttlMs);
+
+    expect(await h.requestMcp(mcpInput())).toBe("raised");
+
+    expect(h.adminPost).toHaveBeenCalledOnce();
   });
 
   it("is replaced when it points at a missing request", async () => {

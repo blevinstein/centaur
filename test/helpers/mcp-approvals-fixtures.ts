@@ -104,6 +104,20 @@ export async function mcpApprovalsPoster(
   }
   const statuses = async (overrides: Record<string, unknown> = {}) =>
     (await h.poster(mcpApprovalsRequest(overrides))) as { servers: Record<string, string> };
+  /** Holds the approval's parameter write: `reached` settles once it is due, `release` lets it run. */
+  const holdStoring = () => {
+    const put = h.params.put.bind(h.params);
+    const reached = deferred();
+    const mayRun = deferred();
+    h.params.put = async (name, value) => {
+      if (name === MCP_APPROVAL_PARAMETER) {
+        reached.resolve();
+        await mayRun.promise;
+      }
+      return put(name, value);
+    };
+    return { reached: reached.promise, release: mayRun.resolve };
+  };
   /**
    * Runs a suspend call and an approval so that the call checks the request pending, the decision is
    * claimed, the call marks the request and reads no decision, and only then the decision is stored.
@@ -111,11 +125,8 @@ export async function mcpApprovalsPoster(
   const suspendDuringDecision = async () => {
     const subjectKey = `access-subject:mcp:${MCP_SUBJECT}`;
     const get = botState.get.bind(botState);
-    const put = h.params.put.bind(h.params);
     const markingReached = deferred();
     const markingMayRun = deferred();
-    const storingReached = deferred();
-    const storingMayRun = deferred();
     let subjectReads = 0;
     vi.spyOn(botState, "get").mockImplementation(async (key) => {
       if (key === subjectKey && ++subjectReads === 2) {
@@ -124,21 +135,34 @@ export async function mcpApprovalsPoster(
       }
       return get(key);
     });
-    h.params.put = async (name, value) => {
-      if (name === MCP_APPROVAL_PARAMETER) {
-        storingReached.resolve();
-        await storingMayRun.promise;
-      }
-      return put(name, value);
-    };
+    const storing = holdStoring();
     const suspending = statuses({ suspend: true });
     await markingReached.promise;
     const deciding = decide("/approve");
-    await storingReached.promise;
+    await storing.reached;
     markingMayRun.resolve();
     await suspending;
-    storingMayRun.resolve();
+    storing.release();
     await deciding;
   };
-  return { ...h, decide, botState, store, pendingRequest, statuses, suspendDuringDecision };
+  /** Runs a whole suspend call while an approval is claimed and its decision is not yet stored. */
+  const suspendWhileApplying = async () => {
+    const storing = holdStoring();
+    const deciding = decide("/approve");
+    await storing.reached;
+    const result = await statuses({ suspend: true });
+    storing.release();
+    await deciding;
+    return result;
+  };
+  return {
+    ...h,
+    decide,
+    botState,
+    store,
+    pendingRequest,
+    statuses,
+    suspendDuringDecision,
+    suspendWhileApplying,
+  };
 }

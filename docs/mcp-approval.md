@@ -223,7 +223,7 @@ because only the fingerprint is computed by the bot.
 | Where | Key | Content |
 |---|---|---|
 | SSM | `bots/<bot>/mcp-approvals/<name>/<fingerprint>` | JSON: time, approver user ID. Presence means approved. Listable and revocable from the [CLI](cli.md). |
-| State table (TTL 7 days) | `access-request:<id>`, `access-subject:mcp:<name>:<fingerprint>`, `access-request-message:<channel id>:<message id>`, `access-request-claim:<id>` | As for access requests; the request carries the fields above. |
+| State table (TTL 7 days) | `access-request:<id>`, `access-subject:mcp:<name>:<fingerprint>`, `access-request-message:<channel id>:<message id>`, `access-request-claim:<id>` | As for access requests; the request carries the fields above. The claim records the verdict and when it was claimed; a slot whose decision was claimed over a minute ago is replaced by the next request. |
 | State table (TTL 7 days) | `denied:mcp:<name>:<fingerprint>` | Written on denial; reported as `denied` until it expires. |
 
 Denial is a TTL record, so a mistaken 👎 heals itself and nothing needs a CLI. A repeated read of a pending request neither creates nor re-sends it. Existing limits apply:

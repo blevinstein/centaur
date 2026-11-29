@@ -7,6 +7,13 @@ export const REQUESTS_PER_HOUR = 10;
 const HOUR_MS = 60 * 60 * 1000;
 const PLACEHOLDER_TTL_MS = 5 * 60 * 1000;
 const RECLAIM_LOCK_TTL_MS = 30 * 1000;
+/**
+ * How long a claimed decision may stay unreleased before its subject's slot counts as stale. It
+ * exceeds one decision application (a handful of requests, each limited to 10 s), so a raiser never
+ * replaces the slot of a decider still at work, while a decider that died after claiming frees the
+ * subject after a minute rather than after the claim's TTL.
+ */
+export const DECISION_GRACE_MS = 60 * 1000;
 const ID_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789";
 const ID_LENGTH = 6;
 const ID_ATTEMPTS = 5;
@@ -46,6 +53,12 @@ export interface AccessRequest {
   createdAt: string;
 }
 
+interface DecisionClaim {
+  verdict: Verdict;
+  /** Epoch milliseconds. */
+  claimedAt: number;
+}
+
 export interface AccessRequestLimits {
   ttlMs: number;
   perHour: number;
@@ -73,6 +86,13 @@ export function createAccessRequestStore(
 ) {
   const isDecided = async (id: string) => (await state.get(claimKey(id))) != null;
 
+  /** A claim stored as a bare verdict carries no claim time and counts as claimed long ago. */
+  const isDecisionStale = async (id: string) => {
+    const claim = await state.get<Verdict | DecisionClaim>(claimKey(id));
+    if (claim == null) return false;
+    return typeof claim === "string" || Date.now() - claim.claimedAt >= DECISION_GRACE_MS;
+  };
+
   return {
     ttlMs,
 
@@ -99,13 +119,15 @@ export function createAccessRequestStore(
       state.set(subjectKey(request.kind, request.subjectId), request.id, ttlMs),
 
     /**
-     * True when the subject's slot points at a request that no longer exists or was already decided.
-     * A slot still holding the placeholder belongs to a request being created, so it is live.
+     * True when the subject's slot points at a request that no longer exists or whose decision was
+     * claimed at least `DECISION_GRACE_MS` ago. A decision claimed more recently is still being
+     * applied, and its decider releases the slot. A slot still holding the placeholder belongs to a
+     * request being created, so it is live.
      */
     async isSubjectSlotStale(kind: RequestKind, subjectId: string) {
       const id = await state.get<string | true>(subjectKey(kind, subjectId));
       if (typeof id !== "string") return false;
-      return (await state.get(requestKey(id))) == null || (await isDecided(id));
+      return (await state.get(requestKey(id))) == null || (await isDecisionStale(id));
     },
 
     /**
@@ -173,7 +195,7 @@ export function createAccessRequestStore(
     isDecided,
 
     claimDecision: (id: string, verdict: Verdict) =>
-      state.setIfNotExists(claimKey(id), verdict, ttlMs),
+      state.setIfNotExists(claimKey(id), { verdict, claimedAt: Date.now() }, ttlMs),
 
     releaseDecision: (id: string) => state.delete(claimKey(id)),
   };
