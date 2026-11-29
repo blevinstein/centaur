@@ -420,8 +420,11 @@ naming the files; `post` still succeeds.
 When an enrolled sender's message carries images (JPEG, PNG, GIF or WebP; a Telegram photo or an
 image sent as a file) or PDFs, the receiver downloads them from the platform once and stores them in the
 session bucket at `attachments/<bot>/<thread>/<message>~<n>.<ext>` before it reacts and
-dispatches (`src/lambda/attachments.ts`). If storing fails (including a file over 20 MB) the
-receiver tells the sender and dispatches nothing. Other attachment types are ignored, and so is a PDF whose file name does not end in `.pdf` or whose bytes do not start with `%PDF-`. The 20 MB limit (`MAX_ATTACHMENT_BYTES`) is also Telegram's bot download cap. `read` lists
+dispatches (`src/lambda/attachments.ts`). A file over 20 MB is skipped and the message is still
+dispatched: the receiver leaves an empty marker object `<message>~<n>.oversize.<name>` in its place,
+and `read` appends `[attachment too large, not stored: <name>]` to that message's text (no file key),
+so the agent can tell the sender. Any other storing failure makes the receiver tell the sender and
+dispatch nothing. Other attachment types are ignored, and so is a PDF whose file name does not end in `.pdf` or whose bytes do not start with `%PDF-`. The 20 MB limit (`MAX_ATTACHMENT_BYTES`) is also Telegram's bot download cap. `read` lists
 the keys that exist for each message by listing the thread's prefix. A stored type in a message that has
 no stored copy yet (sent before attachment storage existed, or whose upload failed) is stored by
 `read` itself, rebuilding its downloader from the file ID kept in the thread history; the key is

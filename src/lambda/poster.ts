@@ -20,7 +20,7 @@ import {
 } from "../poster-contract.js";
 import { createAccessResolver } from "./access.js";
 import { ADMIN_CHANNELS } from "./admin-channel.js";
-import type { AttachmentStore } from "./attachments.js";
+import { type AttachmentStore, splitAttachmentKeys } from "./attachments.js";
 import { createCallerCheck } from "./caller-check.js";
 import { postInThread } from "./channel-history.js";
 import { createBotDispatcher } from "./chat.js";
@@ -352,7 +352,9 @@ export async function createPoster(deps: PosterDeps) {
             truncated = true;
             break;
           }
-          newestFirst.push(toChatMessage(message, await storedAttachments(message)));
+          const { files, notes } = splitAttachmentKeys(await storedAttachments(message));
+          const text = [message.text, ...notes].filter((part) => part !== "").join("\n");
+          newestFirst.push(toChatMessage(message, files, text));
         }
         const policy = (await threadMeta.read(request.threadId))?.context;
         return {

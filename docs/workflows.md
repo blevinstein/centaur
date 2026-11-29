@@ -542,7 +542,8 @@ the repository top, which yields one guide.
    It copies the images and PDFs attached to the messages the prompt shows (pending ones, plus the earlier
    ones when the history is included) from the session bucket into `.centaur-turn/attachments/`,
    newest 10 at most, and lists each by path under its message; older files are listed as not
-   loaded. A failed copy fails the turn.
+   loaded. A failed copy fails the turn. A file the receiver skipped as over 20 MB appears as
+   `[attachment too large, not stored: <name>]` in its message's text, written by the poster's `read`.
    When `mcp_servers` is set, it writes `.centaur-turn/mcp.json` (secrets as `${NAME}` references,
    never values) and adds `--mcp-config` to `claude_args`; a referenced secret missing from the
    step's environment fails `prepare` before anything is posted, naming it ([mcp.md](mcp.md)).

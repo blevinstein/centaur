@@ -301,6 +301,34 @@ describe("poster read", () => {
   });
 });
 
+describe("poster read of a message with a skipped oversize file", () => {
+  const oversize = {
+    id: "m1",
+    text: "what is this?",
+    attachments: [{ type: "image", mimeType: "image/jpeg" }],
+    author: { userId: "1001", userName: "maintainer", isMe: false },
+    metadata: { dateSent: new Date("2026-01-02T03:04:05Z") },
+  };
+
+  it("adds the note to the text, lists no file, and does not store again", async () => {
+    const { poster, attachments } = await posterSetup({
+      repository: GARDEN_REPOSITORY,
+      transcript: [oversize],
+      attachments: { m1: ["attachments/garden/t/m1~0.oversize.big.jpg"] },
+    });
+
+    const result = (await poster(READ_GARDEN)) as {
+      messages: { text: string; attachments: string[] }[];
+    };
+
+    expect(result.messages[0]).toMatchObject({
+      text: "what is this?\n[attachment too large, not stored: big.jpg]",
+      attachments: [],
+    });
+    expect(attachments.save).not.toHaveBeenCalled();
+  });
+});
+
 describe("poster read of images that were never stored", () => {
   const unstored = {
     id: "m1",

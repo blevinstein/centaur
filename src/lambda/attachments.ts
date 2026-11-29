@@ -51,10 +51,36 @@ export function createS3ObjectStore(bucket: string, client = new S3Client({})): 
   };
 }
 
+const OVERSIZE_MARKER = ".oversize.";
+const MAX_MARKER_NAME_LENGTH = 100;
+
+const oversizeKey = (prefix: string, messageId: string, index: number, name: string | undefined) =>
+  `${prefix}${messageStem(messageId)}${index}${OVERSIZE_MARKER}${safeSegment(name ?? "file").slice(0, MAX_MARKER_NAME_LENGTH)}`;
+
+/**
+ * Splits keys returned by `save` and `forThread` into stored files and the notes for files that
+ * were skipped as too large. A skipped file leaves an empty marker object so the note survives
+ * after the message is dispatched.
+ */
+export function splitAttachmentKeys(keys: string[]): { files: string[]; notes: string[] } {
+  const files: string[] = [];
+  const notes: string[] = [];
+  for (const key of keys) {
+    const at = key.lastIndexOf(OVERSIZE_MARKER);
+    if (at < 0) files.push(key);
+    else
+      notes.push(`[attachment too large, not stored: ${key.slice(at + OVERSIZE_MARKER.length)}]`);
+  }
+  return { files, notes };
+}
+
 export interface AttachmentStore {
-  /** Copies a message's images and PDFs into the object store and returns their keys. */
+  /**
+   * Copies a message's images and PDFs into the object store and returns their keys, plus the
+   * marker keys of files over the size limit (see `splitAttachmentKeys`).
+   */
   save(bot: string, message: Message): Promise<string[]>;
-  /** Returns, for a thread, a lookup from message ID to the keys of that message's stored files. */
+  /** Returns, for a thread, a lookup from message ID to the keys `save` returned for that message. */
   forThread(bot: string, threadId: string): Promise<(messageId: string) => string[]>;
 }
 
@@ -64,11 +90,7 @@ const storedMimeType = (attachment: Attachment) =>
 const nameHasExtension = (attachment: Attachment, extension: string) =>
   attachment.name === undefined || attachment.name.toLowerCase().endsWith(`.${extension}`);
 
-const assertWithinLimit = (bytes: number) => {
-  if (bytes > MAX_ATTACHMENT_BYTES) {
-    throw new Error(`attachment is larger than ${MAX_ATTACHMENT_BYTES} bytes`);
-  }
-};
+const isOversize = (bytes: number) => bytes > MAX_ATTACHMENT_BYTES;
 
 async function readBytes(attachment: Attachment): Promise<Buffer> {
   const data = attachment.data ?? (await attachment.fetchData?.());
@@ -89,9 +111,14 @@ export function createAttachmentStore(objects: ObjectStore): AttachmentStore {
       const prefix = attachmentPrefix(bot, message.threadId);
       const keys = await Promise.all(
         candidates.map(async ({ attachment, mimeType, type }, index) => {
-          assertWithinLimit(attachment.size ?? 0);
+          const skip = async () => {
+            const key = oversizeKey(prefix, message.id, index, attachment.name);
+            await objects.put(key, Buffer.alloc(0), "application/octet-stream");
+            return key;
+          };
+          if (isOversize(attachment.size ?? 0)) return skip();
           const body = await readBytes(attachment);
-          assertWithinLimit(body.length);
+          if (isOversize(body.length)) return skip();
           if (type.hasValidContent?.(body) === false) return undefined;
           const key = `${prefix}${messageStem(message.id)}${index}.${type.extension}`;
           await objects.put(key, body, mimeType);

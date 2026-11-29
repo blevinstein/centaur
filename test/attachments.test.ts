@@ -1,6 +1,10 @@
 import type { Message } from "chat";
 import { describe, expect, it } from "vitest";
-import { attachmentPrefix, MAX_ATTACHMENT_BYTES } from "../src/lambda/attachments.js";
+import {
+  attachmentPrefix,
+  MAX_ATTACHMENT_BYTES,
+  splitAttachmentKeys,
+} from "../src/lambda/attachments.js";
 import { attachmentStoreSetup, fakeMessage } from "./helpers/receiver-fixtures.js";
 
 const PHOTO_BYTES = Buffer.from("jpeg-bytes");
@@ -101,12 +105,37 @@ describe("attachment store", () => {
   });
 
   it.each([
-    ["declares a size over the limit", photo({ size: MAX_ATTACHMENT_BYTES + 1 })],
+    ["an image declaring a size over the limit", photo({ size: MAX_ATTACHMENT_BYTES + 1 })],
     [
-      "downloads more bytes than the limit",
+      "an image whose bytes exceed the limit",
       photo({ fetchData: async () => Buffer.alloc(MAX_ATTACHMENT_BYTES + 1) }),
     ],
-    ["is a PDF over the limit", pdf({ size: MAX_ATTACHMENT_BYTES + 1 })],
+    ["a PDF over the limit", pdf({ size: MAX_ATTACHMENT_BYTES + 1 })],
+  ])("skips %s, leaving a note and no file", async (_name, attachment) => {
+    const { objects, attachments } = attachmentStoreSetup();
+
+    const keys = await attachments.save("garden", messageWith(attachment, photo()));
+
+    const { files, notes } = splitAttachmentKeys(keys);
+    expect(files).toEqual([`${attachmentPrefix("garden", THREAD)}telegram_msg-42~1.jpg`]);
+    expect(notes).toHaveLength(1);
+    expect(notes[0]).toMatch(/^\[attachment too large, not stored: .+\]$/);
+    expect(objects.size).toBe(2);
+  });
+
+  it("names the skipped file in the note and keeps it for later reads", async () => {
+    const { attachments } = attachmentStoreSetup();
+    await attachments.save("garden", messageWith(pdf({ size: MAX_ATTACHMENT_BYTES + 1 })));
+
+    const lookup = await attachments.forThread("garden", THREAD);
+
+    expect(splitAttachmentKeys(lookup("telegram:msg-42"))).toEqual({
+      files: [],
+      notes: ["[attachment too large, not stored: recipe.pdf]"],
+    });
+  });
+
+  it.each([
     ["has no data", { type: "image", mimeType: "image/png" }],
     [
       "fails to download",
