@@ -130,7 +130,6 @@ Every item here is **[HUMAN APPROVAL]**: do not start one without the maintainer
         deliberate loop. See
         [docs/proposals/two-bot-test.md](docs/proposals/two-bot-test.md#bot-to-bot-mentions).
 - [ ] Agent-scheduled follow-ups via EventBridge Scheduler.
-- [ ] Per-thread turn or token caps for `resume` sessions.
 - [x] Contribute the DynamoDB state adapter upstream. Chat SDK declined it and points to community
       packages; Centaur uses the published `@blevinstein/chat-state-dynamodb` instead (see
       `docs/research.md`).
@@ -195,10 +194,11 @@ Every item here is **[HUMAN APPROVAL]**: do not start one without the maintainer
       usable. Left: step 4, Telegram, step 5 on both platforms, and the rate limits.
       Also confirm the Slack `conversations.history` and `conversations.replies` rate limits
       hold on this install (Chat search 6, confirmed done 2026-11-27).
-- [ ] **[HUMAN ACTION]** Confirm live that an operator `forbid` on `CallTool` for `centaur-chat` reaches
+- [x] **[HUMAN ACTION]** Confirm live that an operator `forbid` on `CallTool` for `centaur-chat` reaches
       the agent as a tool error under `claude-code-action` (Chat context 6; see
       [Tool gate](docs/chat-context.md#tool-gate)). Works with a config that has only the chat
-      server, since the hook installs for any turn with MCP tools.
+      server, since the hook installs for any turn with MCP tools. Passed 2026-11-29 on
+      `centaur-test-2`.
 - [ ] **[HUMAN ACTION]** Approvers live check: a second account sends the bot `approver request`
       in a direct message, the admin approves it, and `centaur approvers list` shows them; the
       admin tries `approver add` by Telegram reply and by Slack mention, and the approver can
@@ -223,12 +223,5 @@ Every item here is **[HUMAN APPROVAL]**: do not start one without the maintainer
       transcript redaction and duplicate-turn suppression, default-deny Playwright route guarding +
       S3 `storageState` reuse, and Tailscale userspace SOCKS5 egress for portals that block cloud
       runner ASNs.
-- [ ] Redact slash-command text in the Chat SDK error logs. When a slash command handler throws
-      (for example the admin claim command, whose argument is a one-time claim code) or the SDK
-      logs an error, the command text can appear in the Lambda's error logs; found live when an
-      admin claim code showed up in an error log. Find where the SDK logs the failing event (the
-      logger passed to `createBotChat`/`createChat` in `src/lambda/chat.ts` and
-      `src/lambda/handler.ts`) and wrap it to redact slash-command text, arguments and any `text`
-      field of command payloads before it is written. Add a test with a command carrying a
-      claim-code-shaped argument, and check the admin-claim flow is unaffected. Protects one-time
-      claim codes and command arguments in CloudWatch logs.
+- [x] ~~Redact slash-command text in the Chat SDK error logs.~~ Won't do (2026-11-29): a redacting
+      logger was built and judged over-complex for its value, so it was abandoned.
