@@ -15,6 +15,7 @@ export const OUTBOUND_FILE_BYTES = 3 * 1024 * 1024;
 /** Bounds the request, which the Lambda carries base64-encoded under its 6 MB payload limit. */
 export const OUTBOUND_TOTAL_BYTES = 4 * 1024 * 1024;
 export const OUTBOUND_FILENAME_MAX = 100;
+export const POST_UPDATE_TEXT_MAX = 600;
 
 /** The operations whose token is optional while `REQUIRE_POSTER_TOKEN` is off; the others always take one. */
 export const OPTIONAL_TOKEN_OPERATIONS: ReadonlySet<PosterOperation> = new Set([
@@ -83,6 +84,15 @@ export const searchChatRequestSchema = z.strictObject({
   /** Only messages sent before this instant (ISO 8601). */
   before: z.iso.datetime().optional(),
   limit: count(SEARCH_CHAT_MAX).optional(),
+});
+
+export const postUpdateRequestSchema = z.strictObject({
+  operation: z.literal("post-update"),
+  token: nonEmpty,
+  bot: slug,
+  /** The thread the turn was dispatched for; the only thread an update can reach. */
+  threadId: nonEmpty,
+  text: z.string().trim().min(1).max(POST_UPDATE_TEXT_MAX),
 });
 
 export const threadSummarySchema = z.object({
@@ -232,6 +242,7 @@ export const resolvePullRequestResultSchema = z.discriminatedUnion("found", [
 /** Each operation's result, validated on the runner; a poster that answers otherwise is an error. */
 export const posterResultSchemas = {
   post: z.object({ messageId: z.string() }),
+  "post-update": z.object({ messageId: z.string() }),
   "start-thread": z.object({ threadId: z.string() }),
   "resolve-destination": z.object({
     found: z.literal(false).optional(),

@@ -61,7 +61,17 @@ describe("parseCentaurConfig", () => {
     ],
     ["attachments", { outbound: false }],
     ["execution", { mode: "pull_request" }],
-    ["chat_tools", { scope: "thread", max_threads: 20, max_messages: 50, slack_search: false }],
+    [
+      "chat_tools",
+      {
+        scope: "thread",
+        max_threads: 20,
+        max_messages: 50,
+        slack_search: false,
+        progress: false,
+        max_updates: 5,
+      },
+    ],
     ["image_generation", DEFAULT_IMAGE_GENERATION],
     ["repository_instructions", { enabled: true, max_bytes: 32768, include_repo_root: false }],
     ["skills", { builtin: true, consumer: true }],
@@ -146,6 +156,15 @@ describe("parseCentaurConfig", () => {
       config: { attachments: { outbound: true } },
     });
     expect(parseCentaurConfig(withExtra("attachments: {other: 1}")).ok).toBe(false);
+  });
+
+  it("parses the progress opt-in and its update cap", () => {
+    expect(
+      parseCentaurConfig(withExtra("chat_tools: {progress: true, max_updates: 20}")),
+    ).toMatchObject({
+      ok: true,
+      config: { chat_tools: { ...DEFAULT_CHAT_TOOLS, progress: true, max_updates: 20 } },
+    });
   });
 
   it("parses the slack_search opt-in", () => {

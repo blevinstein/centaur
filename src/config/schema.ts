@@ -22,11 +22,14 @@ const DEFAULT_COMMENT_AUTHORS = ["OWNER", "MEMBER", "COLLABORATOR"] as const;
 export const CHAT_TOOLS_SCOPES = ["thread", "chat"] as const;
 export const CHAT_TOOLS_MAX_THREADS = 50;
 export const CHAT_TOOLS_MAX_MESSAGES = 200;
+export const CHAT_TOOLS_MAX_UPDATES = 20;
 const DEFAULT_CHAT_TOOLS = {
   scope: "thread",
   max_threads: 20,
   max_messages: 50,
   slack_search: false,
+  progress: false,
+  max_updates: 5,
 } as const;
 export const IMAGE_MAX_CALLS_LIMIT = 20;
 export const IMAGE_MAX_IMAGES_LIMIT = 32;
@@ -247,6 +250,13 @@ export const centaurConfigSchema = z
           .max(CHAT_TOOLS_MAX_MESSAGES)
           .default(DEFAULT_CHAT_TOOLS.max_messages),
         slack_search: z.boolean().default(DEFAULT_CHAT_TOOLS.slack_search),
+        progress: z.boolean().default(DEFAULT_CHAT_TOOLS.progress),
+        max_updates: z
+          .number()
+          .int()
+          .min(1)
+          .max(CHAT_TOOLS_MAX_UPDATES)
+          .default(DEFAULT_CHAT_TOOLS.max_updates),
       })
       .prefault({}),
     image_generation: z

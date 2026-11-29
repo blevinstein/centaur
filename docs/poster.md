@@ -17,6 +17,7 @@ to a repo (a connection's secrets under `bots/<bot>/platforms/<platform>/` plus 
 | `start-thread` | optional `token` (GitHub OIDC JWT), `bot`, `text`, optional `title`, optional `context` (`fresh`, `transcript` or `resume`: the policy stored on the new thread), exactly one of `destination` (a destination name, with `platform`: required when the bot has several connections, and optional `thread`: `new` (default) or `persistent`) or `fromThreadId` (implies the platform; `platform` and `thread` are rejected with it) | `{ threadId }` |
 | `resolve-destination` | `token` (GitHub OIDC JWT), `bot`, `name`, optional `platform` (as for `start-thread`), optional `thread` | `{ chatId }`, plus `threadId` when `thread` is `persistent` and the destination has a bound thread, or `{ found: false }` when the name holds nothing; creates nothing |
 | `read` | `token` (GitHub OIDC JWT), `bot`, `threadId`, optional `visibleOnly` | `{ messages: [{ id, userId, userName, fromBot, text, attachments, sentAt }], policy? }`, oldest first; `policy` is the context policy stored on the thread by `start-thread`, absent when none is stored (reading refreshes its expiry); `attachments` are the S3 keys of the message's stored images (see [Attachments](#attachments)); with `visibleOnly: true` the poster drops messages from senders who are not enrolled and from other bots, the same filter as `list-threads` and `read-channel`, and the thread's chat must be approved and not blocked. Without it every stored message is returned, as `prepare` needs for the dispatched thread. A thread of more than 500 messages returns only its newest 500 (counted after the `visibleOnly` filter), still oldest first, with `truncated: true`; the runner ignores the field, and the older messages fall outside its transcript budget anyway |
+| `post-update` | `token` (GitHub OIDC JWT), `bot`, `threadId` (the dispatched thread), `text` (1 to 600 characters after trimming) | `{ messageId }`; see [`post-update`](#post-update) |
 | `unreact` | optional `token` (GitHub OIDC JWT), `bot`, `threadId`, `messageIds` (1 to 50) | `{ results: [{ messageId, removed }] }` |
 | `list-threads` | `token` (GitHub OIDC JWT), `bot`, `chatId`, `threadId` (the dispatched thread), optional `limit` (default 20, max 50), optional `includeBots` | `{ threads: [{ threadId, title, lastActivity, messageCount, participants, snippet }], scanned }`, most recent first |
 | `read-channel` | `token` (GitHub OIDC JWT), `bot`, `chatId`, `threadId` (the dispatched thread), optional `limit` (default 50, max 200), optional `before` (ISO 8601 instant), optional `includeBots` | `{ messages: [{ id, threadId, userId, userName, fromBot, text, attachments, sentAt }], scanned }`, newest first; `attachments` is always empty |
@@ -33,7 +34,7 @@ the bot's posts land in the stored transcript the receiver and `read` use.
 ## Choosing the connection
 
 A bot has one connection per platform it declares. Operations that take a `threadId` (`post`,
-`read`, `unreact`, `list-threads`, `read-channel`) use the connection of the thread ID's platform
+`read`, `post-update`, `unreact`, `list-threads`, `read-channel`) use the connection of the thread ID's platform
 prefix, so one bot serves its Telegram and Slack threads each with that connection's token and
 adapter. A bot with no connection on that platform fails with `bot "<bot>" has no connection on
 platform "<platform>"`, and an ID with no known platform prefix is rejected.
@@ -129,6 +130,30 @@ thread in the destination's chat and never reuses or changes a bound thread. `pe
 The runner sends `thread` on `start-thread` only for a `thread: persistent` prompt, and calls
 `resolve-destination` (with `thread: persistent`) before the agent runs to find the bound thread, so
 this Lambda must be deployed before a config uses `thread: persistent`.
+
+## `post-update`
+
+A short progress message the agent posts to its own thread mid-turn (see
+[mid-turn-tool.md](proposals/mid-turn-tool.md)). The caller check is the one `post` takes (the
+token is verified and the bot must be bound to its repository), except that the token is always
+required, whatever `REQUIRE_POSTER_TOKEN` says. Like `post`, it checks nothing about the chat or
+the thread: the repository decides where its bot is active, so updates work wherever the bot is
+triggered, direct messages included. The request is also bounded:
+
+- The text, trimmed, is 1 to 600 characters; a blank text is refused.
+- At most 20 updates per thread per hour (`UPDATES_PER_THREAD_WINDOW`), counted in the bot's state
+  under `progress-count:<threadKey>`. The window starts at the first update and the record expires
+  with it. The count is a read-modify-write, since the state adapter has no atomic increment, so
+  simultaneous calls can overshoot slightly. The per-turn cap and the spacing between updates are
+  the runner's, because the poster cannot see the turn.
+
+The text is posted as written (mentions are not rewritten, as in the final reply) through
+`postInThread`, so it lands in the stored transcript and, on Telegram, the chat-level history.
+
+A post the adapter rejects (a closed or deleted Telegram topic, for instance) returns the adapter's
+error; the poster never reopens or recreates a topic for an update. The operation returns no
+content and logs the bot and chat ID, never the text. A Lambda that predates the operation rejects
+it as an unknown operation, so deploy this Lambda before a config sets `chat_tools.progress`.
 
 ## `unreact`
 
@@ -298,7 +323,7 @@ repository from the verified claim. `read`, `resolve-destination`, `list-threads
 `link-pull-request` and `mcp-approvals` also require the bot to be bound to that repository, so a
 repo cannot act on another repo's bot.
 
-`post`, `unreact` and `start-thread` take the same check through an optional `token`
+`post`, `post-update`, `unreact` and `start-thread` take the same check through a `token` (optional, except for `post-update`)
 (`src/lambda/caller-check.ts`): the token is verified and `bots/<bot>/repo` must equal its
 repository, so the bot is rejected when unbound or bound elsewhere. `get-mcp-policy` takes the
 same check on the `bot` the config names, so an unbound bot is rejected too. The `register` step

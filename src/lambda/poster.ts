@@ -12,6 +12,7 @@ import {
   listThreadsRequestSchema,
   mcpApprovalsRequestSchema,
   outboundFilesSchema,
+  postUpdateRequestSchema,
   READ_MAX_MESSAGES,
   readChannelRequestSchema,
   searchChatRequestSchema,
@@ -31,6 +32,7 @@ import type { McpPolicyReader } from "./mcp-policy.js";
 import type { OidcVerifier } from "./oidc.js";
 import type { ThreadMetadata } from "./ownership.js";
 import type { ParameterStore } from "./parameters.js";
+import { createPostUpdate } from "./post-update.js";
 import { createPullRequests } from "./pull-requests.js";
 import { createRegister } from "./register.js";
 import { type Bot, botStatePrefix, requireBot, requireBound } from "./registry.js";
@@ -128,6 +130,7 @@ export const posterRequestSchema = z.discriminatedUnion("operation", [
   listThreadsRequestSchema,
   readChannelRequestSchema,
   searchChatRequestSchema,
+  postUpdateRequestSchema,
 ]);
 
 export type PosterRequest = z.input<typeof posterRequestSchema>;
@@ -232,6 +235,8 @@ export async function createPoster(deps: PosterDeps) {
     logger,
   });
 
+  const postUpdate = createPostUpdate({ requireCaller, openThreadChat, logger });
+
   const lookupIdentity = createSelfIdentityLookup({ telegram, logger });
   const mcpApprovals = createMcpApprovals({
     params,
@@ -288,6 +293,8 @@ export async function createPoster(deps: PosterDeps) {
         return chatContext.readChannel(request);
       case "search-chat":
         return searchChat(request);
+      case "post-update":
+        return postUpdate(request);
       case "post": {
         await requireCaller(request);
         const { bot, chat } = await openThreadChat(request.bot, request.threadId);

@@ -5,6 +5,8 @@ export const DEFAULT_CHAT_TOOLS = {
   max_threads: 20,
   max_messages: 50,
   slack_search: false,
+  progress: false,
+  max_updates: 5,
 };
 
 export const DEFAULT_IMAGE_GENERATION = {
@@ -249,6 +251,10 @@ export const invalidConfigs: [name: string, text: string, path: string, message:
       "chat_tools.slack_search",
     ],
     ["slack_search without chat scope", "slack_search: true", "chat_tools.slack_search"],
+    ["a non-boolean progress", "progress: sometimes", "chat_tools.progress"],
+    ["zero max_updates", "max_updates: 0", "chat_tools.max_updates"],
+    ["excessive max_updates", "max_updates: 21", "chat_tools.max_updates"],
+    ["fractional max_updates", "max_updates: 2.5", "chat_tools.max_updates"],
     ["an unknown key", "other: 1", "chat_tools"],
   ].map(
     ([name, field, path]) =>

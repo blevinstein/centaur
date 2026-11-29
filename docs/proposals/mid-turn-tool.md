@@ -63,8 +63,8 @@ the tool is not registered there and the prompt says nothing about it. Config sc
 
 ### Poster operation
 
-A new operation, not a loosened `post`: `post` takes any thread of the bot and an optional token, which
-is the wrong trust model for something an agent drives.
+A new operation rather than `post` with a token, because the agent drives it: the token is
+mandatory and the text is capped and rate limited.
 
 | `operation` | Fields | Result |
 |---|---|---|
@@ -72,22 +72,20 @@ is the wrong trust model for something an agent drives.
 
 Checks, all in the poster, none delegated to the server:
 
-1. **Caller.** `requireBound` on the token and bot, as `read-channel` and `search-chat` do: the bot
-   must be bound to the verified repository. The token is mandatory whatever `REQUIRE_POSTER_TOKEN` says.
-2. **Chat.** The chat of `threadId` must be approved for the bot and not blocked (the resolver
-   `read-channel` uses). The thread must belong to the bot: it has a stored transcript or a
-   `thread-meta` record. A thread the bot never spoke or listened in is rejected, so a request cannot
-   be used to open a conversation in a chat by guessing an ID. (`start-thread` is the only operation
-   that creates threads.)
-3. **Text.** Trimmed, clipped to 600 characters (the clip is a hard error over the cap in the
-   request schema, and the server clips before sending so the agent sees "clipped" rather than an
-   error), mentions neutralized (below), control characters removed.
-4. **Rate.** A per-thread counter in the bot's state (`progress-count:<threadKey>`, conditional
+1. **Caller.** The check `post` uses (`requireCaller`: the token is verified and the bot must be
+   bound to the verified repository). The token is mandatory whatever `REQUIRE_POSTER_TOKEN` says.
+   Nothing more is checked about the chat or the thread: the repository decides where its bot is
+   active, the final `reply` already posts to the same thread through `post` under the same check,
+   and updates therefore work wherever the bot is triggered, direct messages included.
+2. **Text.** Trimmed, 1 to 600 characters; over the cap is a hard error in the request schema, and
+   the server clips before sending so the agent sees "clipped" rather than an error. Posted as
+   written.
+3. **Rate.** A per-thread counter in the bot's state (`progress-count:<threadKey>`, conditional
    increment, 1 hour TTL) caps the thread at the configured maximum times a small factor (default 20
    per hour, a constant in code). The poster does not know the turn's `max_updates` (the OIDC token
    carries only the repository), so the per-turn cap is the server's job and the per-thread hourly cap
    is the poster's backstop against a loop in a compromised or buggy server.
-5. **Posting.** Through `postInThread`, so the update lands in the stored transcript (and, on
+4. **Posting.** Through `postInThread`, so the update lands in the stored transcript (and, on
    Telegram, the chat-level list) and a later turn sees what the bot already said. Posts are
    sent as the bot, with no reply-to.
 
@@ -110,12 +108,8 @@ dispatch a turn on its own bot.
   rather than the thread a flood.
 - **Cost.** Each call is one agent step (counts toward `max_turns`) plus one Lambda invocation.
   The prompt guidance asks for updates only before steps that take minutes.
-- **Mentions.** The poster rewrites rather than rejects: Slack `<@U..>`, `<!channel>`, `<!here>`,
-  `<!everyone>`, `<!subteam^..>` and `<#C..>` lose their markup and render as plain words;
-  Telegram `@name` gets a zero-width space after the `@` so it does not ping, and `tg://user`
-  links and `text_mention` entities are never produced because the post is plain text. The agent
-  cannot ping anyone with an update; a person it needs is named in words. The final `reply` is
-  untouched.
+- **Mentions.** Not neutralized: an update is posted as written, as the final `reply` is, so an
+  update can mention whom a reply can. The prompt guidance asks the agent not to mention people.
 - **Redaction.** The repository has no secret scrubber today and this does not add a hand-rolled
   one. The mitigation is structural: the tool takes only text the agent wrote, never a tool result by
   reference; the length cap bounds a paste; the prompt says never to quote file contents,
@@ -183,7 +177,7 @@ gets the same result with one fewer concept.
 
 - **Slack.** The post goes into the thread (`slack:<channel>:<ts>`) via the adapter, like the
   reply. Markup in the text is mrkdwn: the reply already goes through the same `thread.post(text)`, so
-  `*bold*` and links behave identically. Mention neutralization (above) is the Slack-specific part.
+  `*bold*`, links and mentions behave identically.
 - **Telegram.** The post goes into the topic (`telegram:<chat>:<topic>`); in a chat without topics it
   is a plain message in the chat, as replies already are. A closed or deleted topic fails the post
   with the adapter's error; an update is never worth reopening a topic for, so the poster returns
@@ -248,10 +242,11 @@ Recommendations in bold; each needs the maintainer's approval before building.
    replies.
 4. **Answer path.** **A normal next turn (the resumed session on `resume` threads); no suspend.**
    `suspend_for` is for events with no message to dispatch on.
-5. **New poster operation.** **`post-update`, token required, dispatched thread only, thread must
-   belong to the bot**, not a looser `post`. The poster cannot verify that the thread is the one the
+5. **New poster operation.** **`post-update`, token required, with the same checks as `post`**
+   (the caller check only): a bot responds wherever it is triggered, and the repository that
+   configures it decides where it activates. The poster cannot verify that the thread is the one the
    run was dispatched on (the token carries only the repository); that trust sits with the server
-   (no thread parameter) and the bound repo, as for `search-chat`.
+   (no thread parameter) and the bound repo, as for `post`, which the final reply already uses.
 6. **Redaction.** **No scrubber; rely on the 600 character cap, the guidance and the structural
    rule that the tool takes only agent-written text.** An optional pattern pass over well-known
    token shapes (GitHub, AWS, Slack) in the poster could be added later, but a second hand-rolled
@@ -259,8 +254,8 @@ Recommendations in bold; each needs the maintainer's approval before building.
    as a library for both paths in a separate item.
 7. **Limits.** **5 updates per turn (configurable to 20), 600 characters, 15 second spacing, 20
    per thread per hour in the poster.** Tune after live use.
-8. **Mentions.** **Neutralize rather than reject**, in the poster, for both platforms, so a
-   compromised or confused server cannot ping anyone.
+8. **Mentions.** **No neutralization**: an update is posted as written, like the final `reply`; the
+   prompt guidance asks the agent not to mention people.
 9. **Failure behavior.** **Leave posted updates; accept duplicates on retry.**
 10. **Scheduled and `/new` turns.** **Not available** (no dispatched thread). A scheduled run that
     wants to report progress would need a target; out of scope.
@@ -275,19 +270,19 @@ Recommendations in bold; each needs the maintainer's approval before building.
 | OIDC credentials file missing | `Not posted: OIDC credentials unavailable`, as for the read tools. |
 | Per-turn cap reached | `Not posted: update limit reached`, no poster call. |
 | Thread-hourly cap reached | Poster error; tool says `Not posted: too many updates in this thread`. |
-| Chat not approved or blocked, thread unknown to the bot, bot unbound | Poster rejects with a descriptive error; the tool reports `Not posted` with the first line. The turn is not failed: an update is best effort. |
+| Bot unbound or bound to another repository, invalid token | Poster rejects with a descriptive error; the tool reports `Not posted` with the first line. The turn is not failed: an update is best effort. |
 | Lambda predates the operation | The strict schema rejects it as an unknown operation; deploy the Lambda before enabling `progress` (as for `visibleOnly`). |
 | Agent posts the same text repeatedly | Spacing and the per-turn cap stop it; nothing deduplicates. |
 | Agent pastes a secret | See Decision 6; the same exposure as `reply`. |
 | Update posted, turn then fails | Update stays, then the failure notice. |
-| Prompt injection from a message tells the agent to spam or leak via updates | Bounded by count, length, rate, mention stripping and the thread's own audience; the update goes to the same thread the injection came from, so it widens no audience. |
+| Prompt injection from a message tells the agent to spam or leak via updates | Bounded by count, length, rate and the thread's own audience; the update goes to the same thread the injection came from, so it widens no audience. |
 
 ## Plan
 
 | Slice | What | Files (expected) |
 |---|---|---|
 | 1 | Config: `chat_tools.progress`, `max_updates`; schema, defaults, `docs/config.md`, fixtures, config tests | `src/config/`, `docs/config.md`, `test/config.test.ts` |
-| 2 | Poster `post-update`: schema, caller and chat checks, thread-belongs-to-bot check, text normalization and mention neutralization, hourly counter, `postInThread`; `docs/poster.md` | `src/lambda/post-update.ts`, `src/lambda/poster.ts`, `docs/poster.md` |
+| 2 | Poster `post-update`: schema, caller check (as `post`), text bounds, hourly counter, `postInThread`; `docs/poster.md` | `src/lambda/post-update.ts`, `src/lambda/poster.ts`, `docs/poster.md` |
 | 3 | MCP: `post_update` tool, per-turn cap and spacing, client method, entry wiring, per-flag tool registration | `src/mcp/chat-server.ts`, `src/mcp/chat-poster-client.ts`, `src/mcp/poster-chat-client.ts` |
 | 4 | `prepare`: start the server for either flag, exact `--allowedTools` entries, guidance block, `centaur-chat-tools` skill text | `src/workflows/prepare.ts`, `src/workflows/mcp-config.ts`, `src/workflows/instructions/mid_turn.md`, `skills/` |
 | 5 | Docs: update `chat-context.md` (config, tool gate), `workflows.md` (turn lifecycle, failure notice), `mcp.md` pointer | docs |
@@ -302,9 +297,8 @@ All without live calls:
 
 - **Config:** the new keys parse, default off, reject a non-integer or out-of-range `max_updates`.
 - **Poster (fake adapters in `test/helpers/`):** posts to the dispatched thread's chat; rejects an
-  unbound bot, a wrong repository, an unapproved or blocked chat, a thread the bot has no record
-  of, and an over-long text; neutralizes Slack and Telegram mentions (a table of inputs); the hourly
-  counter trips at the cap and expires; the post lands in the stored transcript and, on Telegram, the
+  unbound bot, a wrong repository, a missing token and an over-long text; accepts a direct
+  message thread; posts mentions as written; the hourly counter trips at the cap and expires; the post lands in the stored transcript and, on Telegram, the
   chat list; a Telegram "thread not found" error is returned, not recovered.
 - **Receiver:** a bot's own update posted into a thread does not dispatch a turn, for `bot_messages`
   both `ignore` and `mention`.

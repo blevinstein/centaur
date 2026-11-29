@@ -48,6 +48,7 @@ const EMPTY_RANGE = { oldest: null, exhausted: true };
 
 const POSTER_RESULTS = {
   post: { messageId: "m" },
+  "post-update": { messageId: "m" },
   "start-thread": { threadId: "t" },
   "resolve-destination": {},
   read: { messages: [] },
