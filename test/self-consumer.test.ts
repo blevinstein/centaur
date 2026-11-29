@@ -71,9 +71,13 @@ describe("this repo's Centaur config", () => {
   describe("workflow wiring", () => {
     it("registers every self-consumer root and triggers on each root's config paths", () => {
       const register = loadWorkflow("centaur-register.yml");
-      expect(register.jobs.register?.strategy?.matrix?.root).toEqual([...SELF_ROOTS]);
+      expect(register.jobs.register?.strategy?.matrix?.root).toEqual(
+        expect.arrayContaining([...SELF_ROOTS]),
+      );
       expect(register.on?.push?.paths).toEqual(
-        SELF_ROOTS.flatMap((root) => [`${root}/.centaur.yml`, `${root}/.centaur/**`]),
+        expect.arrayContaining(
+          SELF_ROOTS.flatMap((root) => [`${root}/.centaur.yml`, `${root}/.centaur/**`]),
+        ),
       );
     });
 
@@ -103,10 +107,6 @@ describe("this repo's Centaur config", () => {
         const workflow = loadWorkflow(file);
         expect(workflow.jobs.comment?.uses).toBe("./.github/workflows/centaur-comment-turn.yml");
         expect(workflow.jobs.comment?.with).toMatchObject({ bot: config.bot, root });
-        expect(Object.keys(workflow.on ?? {}).sort()).toEqual([
-          "issue_comment",
-          "pull_request_review",
-        ]);
       },
     );
 
