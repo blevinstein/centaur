@@ -285,8 +285,10 @@ revert.
 3. For Slack, create the app from the manifest ([Slack](#slack-personal-projects)) with the event
    URL `<function URL>/slack/<bot>`. A Telegram connection needs no step: `register` sets its
    webhook to `<function URL>/telegram/<bot>`.
-4. Force a cold start (deploy, or any function configuration update): the receiver loads its
-   connections once per container, so only a new container serves the new one.
+4. The receiver reloads the bot list from SSM when a webhook names a route it does not serve (at
+   most once a minute), so the new connection is served from its first webhook once `register` has
+   bound the bot. It keeps the connections it already has: a changed token or signing secret needs
+   a new container (deploy, or any function configuration update).
 5. [Claim the admin](#claiming-the-admin) for that platform if none exists, invite the bot to a
    channel and mention it; approve the chat and user as in [Enrolling chats and
    people](#enrolling-chats-and-people).

@@ -386,7 +386,7 @@ Each step below is independent and has its own revert.
    signing secret nested under the existing bot. Set the Slack app's event URL to
    `<function URL>/slack/<bot>`, add `platforms: {telegram: ..., slack: ...}` to the repo's config
    (each string `destination` becomes a per-platform map, as `centaur config check` says) and merge it so `register`
-   runs. Force a cold start (deploy, or any function configuration update). Claim the Slack admin
+   runs. The receiver picks up the new connection on its first webhook (see [onboarding](onboarding.md)). Claim the Slack admin
    (`centaur admin claim <bot> --platform slack`) if none exists, and invite the bot.
    Revert: `centaur bot remove <bot> --platform slack`, revert the config.
 2. **Use persistent destinations** per prompt: set `thread: persistent` on the prompt (to use an

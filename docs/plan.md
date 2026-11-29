@@ -41,7 +41,7 @@ in the diagram because it's invoked over IAM, not a public URL.
 
 - Node.js on Lambda with a public **function URL**. No API Gateway or ALB needed.
 - One Chat SDK `Chat` instance per connection (a bot's presence on one platform), built from that
-  connection's SSM secrets at cold start, so each webhook is verified with its own connection's
+  connection's SSM secrets at cold start (a route it does not serve triggers one reload of the bot list, at most once a minute, that starts only the new connections), so each webhook is verified with its own connection's
   secret and handled with its own access lists, admin, `respond_to`, ownership rules, reactions and
   slash commands. The connections of a bot share the state `keyPrefix` `bot:<bot>:` (partition keys
   look like `bot:<bot>:#kv#<key>`), which keeps the bot's history and markers, and each connection

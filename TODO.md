@@ -85,12 +85,11 @@ Every item here is **[HUMAN APPROVAL]**: do not start one without the maintainer
 - [ ] Branch protection for `main` and required reviewers on `production` (decided 2026-11-26 to
       backlog; manual). The `production` environment already limits deploys to `main`; requiring
       pull requests would also stop direct pushes to `main`.
-- [ ] The receiver reads every bot, with its token and secrets, once per Lambda container
-      (`createReceiver`), so a new bot or a changed token is ignored until the container restarts.
-      Reload bots when a request names an unknown bot or a platform call fails with an auth error,
-      or cache them with a short TTL like the parameter store wrapper. It bit the second-bot setup
-      on 2026-11-26: the receiver 404s a bot with no `bots/<bot>/repo` binding until the warm
-      environment is replaced; a deploy was the workaround.
+- [x] The receiver reads every bot, with its token and secrets, once per Lambda container
+      (`createReceiver`). A POST to an unserved route now reloads the bot list once (shared, at most
+      once a minute) and starts the new connections, so a bot added after startup works from its
+      first webhook (the 2026-11-26 second-bot setup needed a deploy). A changed token still needs a
+      new container; reloading on a platform auth error is not done.
 - [x] Per-call MCP policy: filter MCP tool calls by argument (for example a mutating
       tool only for selected IDs) with a `CallTool` Cedar action, evaluated per call by a Claude
       Code `PreToolUse` hook, failing closed. Design, the catalogue of ways a misconfiguration could

@@ -19,7 +19,12 @@ export interface ReceiverDeps {
   logger: Logger;
   history?: HistoryWindow | undefined;
   failureNoticeIntervalMs?: number | undefined;
+  now?: (() => number) | undefined;
+  reloadIntervalMs?: number | undefined;
 }
+
+/** Minimum time between reloads of the bot list, however many unknown paths arrive. */
+export const BOT_RELOAD_INTERVAL_MS = 60_000;
 
 const ROUTE = /^\/(telegram|slack)\/([a-z0-9][a-z0-9_-]*)$/;
 
@@ -34,43 +39,73 @@ export async function createReceiver({
   logger,
   history,
   failureNoticeIntervalMs,
+  now = Date.now,
+  reloadIntervalMs = BOT_RELOAD_INTERVAL_MS,
 }: ReceiverDeps): Promise<WebHandler> {
   const registryState = await connectState(createState(""));
+  const startConnection = async (bot: Bot) => {
+    try {
+      const chat = createBotChat({
+        bot,
+        params,
+        registryState,
+        botState: await connectState(createState(botStatePrefix(bot.name))),
+        attachments,
+        dispatcher,
+        telegram,
+        logger,
+        history,
+        failureNoticeIntervalMs,
+      });
+      return [routeKey(bot), { bot, chat }] as const;
+    } catch (error) {
+      logger.error("connection failed to start; not served", {
+        bot: bot.name,
+        platform: bot.platform,
+        error,
+      });
+      return undefined;
+    }
+  };
   const bots = await loadBots(params, logger);
-  const connections = await Promise.all(
-    bots.map(async (bot) => {
-      try {
-        const chat = createBotChat({
-          bot,
-          params,
-          registryState,
-          botState: await connectState(createState(botStatePrefix(bot.name))),
-          attachments,
-          dispatcher,
-          telegram,
-          logger,
-          history,
-          failureNoticeIntervalMs,
-        });
-        return [routeKey(bot), { bot, chat }] as const;
-      } catch (error) {
-        logger.error("connection failed to start; not served", {
-          bot: bot.name,
-          platform: bot.platform,
-          error,
-        });
-        return undefined;
-      }
-    }),
-  );
+  const connections = await Promise.all(bots.map(startConnection));
+  const known = new Set(bots.map(routeKey));
   const routes = new Map(connections.filter((connection) => connection !== undefined));
   if (bots.length > 0 && routes.size === 0) {
     throw new Error("no connection could be started");
   }
 
+  let reloading: Promise<void> | undefined;
+  let lastReloadAt: number | undefined;
+  const reloadBots = async () => {
+    try {
+      const added = (await loadBots(params, logger)).filter((bot) => !known.has(routeKey(bot)));
+      for (const bot of added) known.add(routeKey(bot));
+      for (const connection of await Promise.all(added.map(startConnection))) {
+        if (connection) routes.set(...connection);
+      }
+    } catch (error) {
+      logger.error("bot reload failed", { error });
+    }
+  };
+  /** Shares one reload among concurrent misses and starts none within the interval of the last. */
+  const reloadOnMiss = async () => {
+    if (!reloading) {
+      const startedAt = now();
+      if (lastReloadAt !== undefined && startedAt - lastReloadAt < reloadIntervalMs) return;
+      lastReloadAt = startedAt;
+      reloading = reloadBots().finally(() => {
+        reloading = undefined;
+      });
+    }
+    await reloading;
+  };
+
   return async (request) => {
     const { pathname } = new URL(request.url);
-    const route = ROUTE.test(pathname) ? routes.get(pathname) : undefined;
+    const routed = request.method === "POST" && ROUTE.test(pathname);
+    if (routed && !routes.has(pathname)) await reloadOnMiss();
+    const route = routed ? routes.get(pathname) : undefined;
     const webhook = route?.chat.webhooks[route.bot.platform];
     if (!webhook || request.method !== "POST") {
       return new Response("not found", { status: 404 });
