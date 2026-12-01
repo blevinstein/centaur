@@ -61,7 +61,8 @@ message first." That shapes the flow:
 
 ### Enrolling chats and people
 
-When someone mentions or DMs the bot from a chat or as a user it doesn't know, the bot tells them
+When a message the bot would otherwise answer comes from a chat or user it doesn't know — a
+mention, a DM, or a message in a thread the bot owns — the bot tells them
 "I've asked my admin for access." and DMs the admin:
 
 ```
@@ -89,7 +90,7 @@ Expires in 7 days.
   days. The text commands `/approve <id>` and `/deny <id>` do the same if reactions don't work.
 - If the bot can't DM you (you never tapped **Start**), the requester sees "I couldn't reach my
   admin." and the failure is logged with the request's IDs.
-- A bot ignores unaddressed messages from unknown chats and creates at most 10 requests per hour (a chat and user pair uses two).
+- Messages in threads the bot does not own are ignored before any of this, and a bot creates at most 10 requests per hour (a chat and user pair uses two).
 
 Without an admin for the bot's platform, unknown chats are ignored and unknown users get "Sorry,
 you aren't enrolled to talk to me." (a bot with `respond_to: all` ignores unenrolled people in the

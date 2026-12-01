@@ -101,14 +101,13 @@ export function createMessageHandler({
     const access = await resolveAccess();
     const chatId = chatIdOf(thread.channelId);
     const userId = message.author.userId;
-    const addressed = isAddressed(thread, message);
     if ((!thread.isDM && access.blockedChatIds.has(chatId)) || access.blockedUserIds.has(userId)) {
       logger.info("ignoring message from blocked subject", { ...where, chatId, userId });
       return;
     }
     const unknownChat = !thread.isDM && !access.chatIds.has(chatId);
     const unknownUser = !access.userIds.has(userId);
-    if (addressed && (unknownChat || unknownUser)) {
+    if (unknownChat || unknownUser) {
       const kinds: AccessKind[] = [
         ...(unknownChat ? ["chat" as const] : []),
         ...(unknownUser ? ["user" as const] : []),

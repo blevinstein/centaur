@@ -65,7 +65,7 @@ in the diagram because it's invoked over IAM, not a public URL.
      group](#routing-in-a-shared-telegram-group)); ignore it if not. This comes first so that in a
      shared group only the owning bot ever replies to a stranger.
   3. Reject blocked chats and users silently, then group chats outside the bot's approved chats
-     (DMs are exempt) and senders outside its approved users (the admin counts as approved); see [Security](#security). An addressed message from an unknown
+     (DMs are exempt) and senders outside its approved users (the admin counts as approved); see [Security](#security). A message from an unknown
      chat or user becomes an [access request](#access-requests) when an admin is configured.
      Otherwise unknown chats are ignored and unknown senders get a refusal; only IDs are logged.
   4. Persist the message (the SDK's `persistThreadHistory` does this) and add a 👀 reaction, which
@@ -270,9 +270,10 @@ A bot configured with `respond_to: all` replaces rules 1-4 with: every message f
 `bot_messages: mention`, a bot that mentions it) from an approved
 sender in any approved chat of the bot belongs to it, and the agent decides per turn whether to reply or
 stay silent. The default silence instruction tells it to stay silent when a message @mentions someone else, such as another bot, and not it. The agent sees mentions as text only (Slack: the mentioned user's display name as `@Name`; Telegram: the `@username` as typed) with no marker for bots or for itself. A chat turn's prompt therefore has a `# Who you are` section naming the bot's own username and display name (`self` in the dispatch payload), so it recognises its own mention. Without a known identity the prompt carries no mention hint. The checks keep
-their order (ownership, chat approval, sender approval), but an unenrolled sender whose message
-is not a mention or DM is dropped without a refusal (only logged with their ID, so enrollment
-still works), and messages from other chats are dropped without a log. Two bots set to `all` in
+their order (ownership, chat approval, sender approval): an unenrolled sender or chat raises the
+access request like anywhere else, and without an admin a sender whose message is not a mention
+or DM is dropped without a refusal (only logged with their ID), while messages from other chats
+are dropped without a log. Two bots set to `all` in
 the same chat would both run on every message, so give at most one bot `all` per chat.
 
 DMs with a bot are always that bot's; DMs use reply chains, not topics (see
@@ -312,9 +313,10 @@ users without touching SSM by hand: the bot asks them, and they answer from thei
 
 **Flow.**
 
-1. An addressed message (a mention, a DM or a command) arrives from a chat outside the bot's approved
-   chats, or from a user outside its approved users (the admin is always approved). Unaddressed messages are still ignored
-   silently, with no request and no cost.
+1. A message the bot owns and would otherwise answer — a mention, a DM, a command, or a message in
+   a thread the bot owns — arrives from a chat outside the bot's approved chats, or from a user
+   outside its approved users (the admin is always approved). Messages in threads the bot does not
+   own are still ignored silently, with no request and no cost.
 2. If the admin has an ID for the bot's platform, the receiver creates a request and sends the admin
    a DM from the bot: request ID, kind (`chat` or `user`), the requester's display name and ID, the
    chat's title and ID, the destination name that approval will create (chat requests), and the bot's
@@ -331,8 +333,8 @@ users without touching SSM by hand: the bot asks them, and they answer from thei
    slash command, so Slack decisions are reactions only.
 
 A chat request and a user request are separate: a new group needs its chat approved, and each
-person needs approval to talk to the bot (DMs only need the user). When an addressed message comes
-from an unknown user in an unknown chat, both requests are raised together, each with its own DM,
+person needs approval to talk to the bot (DMs only need the user). When a message comes from an unknown user in an
+unknown chat, both requests are raised together, each with its own DM,
 claim slot and decision, and the requester gets one "I've asked my admin" reply. Approving the chat
 admits it for every approved user; approving the user admits them in every approved chat of that
 bot, so nobody is approved once per chat. If the hourly limit stops the first request, the second is

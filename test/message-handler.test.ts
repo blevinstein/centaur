@@ -271,17 +271,48 @@ describe("message handler", () => {
       expect(post).not.toHaveBeenCalled();
     });
 
-    it("never requests access for unaddressed messages", async () => {
+    it("requests access for unaddressed messages too, since they are blocked from a response", async () => {
       const { handle, requestAccess } = messageHandlerSetup(accessFor(), "all");
 
-      await handle(fakeThread({ chatId: "-100777" }).thread, fakeMessage());
-      await handle(fakeThread().thread, fakeMessage({ userId: STRANGER_USER_ID }));
-      await handle(
-        fakeThread({ chatId: "-100777" }).thread,
-        fakeMessage({ userId: STRANGER_USER_ID }),
-      );
+      const unknownChat = fakeThread({ chatId: "-100777" });
+      const unknownUser = fakeThread();
+      const both = fakeThread({ chatId: "-100777" });
+      await handle(unknownChat.thread, fakeMessage());
+      await handle(unknownUser.thread, fakeMessage({ userId: STRANGER_USER_ID }));
+      await handle(both.thread, fakeMessage({ userId: STRANGER_USER_ID }));
 
-      expect(requestAccess).not.toHaveBeenCalled();
+      expect(requestAccess).toHaveBeenCalledTimes(3);
+      expect(requestAccess).toHaveBeenNthCalledWith(
+        1,
+        ["chat"],
+        unknownChat.thread,
+        expect.anything(),
+      );
+      expect(requestAccess).toHaveBeenNthCalledWith(
+        2,
+        ["user"],
+        unknownUser.thread,
+        expect.anything(),
+      );
+      expect(requestAccess).toHaveBeenNthCalledWith(
+        3,
+        ["chat", "user"],
+        both.thread,
+        expect.anything(),
+      );
+    });
+
+    it("requests access for an unaddressed stranger in a bot-created topic rather than refusing", async () => {
+      const { handle, dispatcher, requestAccess } = messageHandlerSetup();
+      requestAccess.mockResolvedValue(true);
+      const { thread, post } = fakeThread({ state: { createdByBot: true } });
+      const message = fakeMessage({ isMention: false, userId: STRANGER_USER_ID });
+
+      await handle(thread, message);
+
+      expect(requestAccess).toHaveBeenCalledExactlyOnceWith(["user"], thread, message);
+      expect(post).not.toHaveBeenCalledWith(REFUSAL_TEXT);
+      expect(dispatcher.dispatch).not.toHaveBeenCalled();
     });
 
     it.each([
