@@ -83,8 +83,8 @@ You review and merge the pull request; the next turn sees the new note.
 ## Why it stays cheap and safe
 
 - **Low cost, low maintenance.** One Lambda serves every bot and repo. Idle cost is near zero;
-  you pay per token on your own Anthropic or OpenRouter key, bounded by `max_turns` and
-  `max_budget_usd` ([tuning](docs/config.md#tuning-cost)).
+  you pay per token on your own Anthropic or OpenRouter key, with optional per-turn
+  `max_turns` and `max_budget_usd` caps ([tuning](docs/config.md#tuning-cost)).
 - **Secrets stay in GitHub.** The model API key and tool secrets are repository Actions secrets,
   and bot tokens live in SSM. Dispatch payloads carry IDs only, so message content stays out of
   GitHub ([details](docs/workflows.md#keeping-content-out-of-github)).
@@ -118,7 +118,7 @@ Lambda to post the reply. Details: [docs/plan.md](docs/plan.md).
 - Telegram and Slack are validated live. Not yet verified on Slack: the opt-in search, the history
   rate limits on a real install. The `/new`, `/resume` and `/transcript` commands are Telegram-only.
 - Every non-ignored turn is a model run, and `respond_to: all` runs one for every message from an
-  approved sender. Set a budget.
+  approved sender. Set a spend limit on the model provider key.
 - One Lambda per deployment, shared by all bots and repos under the configured GitHub owner.
 - The dispatch credential is a fine-grained PAT that expires and covers one owner.
 - More unverified setups: [docs/onboarding.md](docs/onboarding.md#still-unverified).

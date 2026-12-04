@@ -421,8 +421,8 @@ No per-pull-request cap in the first version.
   branch, so this is not a new capability of the feature, but it is the reason the permission and
   fork checks live in the centaur action, and the consumer's branch protection should require
   review for workflow changes.
-- **Cost.** Every comment from a writer starts an agent turn. `max_turns` and `max_budget_usd` from
-  the config still bound each turn; the `timeout-minutes` bounds the job.
+- **Cost.** Every comment from a writer starts an agent turn. `max_turns` and `max_budget_usd`, when
+  the config sets them, bound each turn; the `timeout-minutes` bounds the job.
 
 ## Implementation plan
 

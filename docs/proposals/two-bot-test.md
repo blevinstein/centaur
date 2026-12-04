@@ -103,9 +103,9 @@ the thread stayed at one reply with no further runs. Not covered: the reverse di
 settings and approval) and a deliberate loop (the test told the bot not to mention anyone back).
 
 Loop risk: there is no allowlist and no hop cap, so two bots that keep mentioning each other will
-loop; the per-turn spend cap and the agents not re-mentioning each other are the only brakes. To stop
-a loop, set `bot_messages: ignore` on one bot and push (register applies it), or lower the per-turn
-spend cap.
+loop; any per-turn caps and the agents not re-mentioning each other are the only brakes. To stop
+a loop, set `bot_messages: ignore` on one bot and push (register applies it), or set a lower
+`max_budget_usd`.
 
 The key takes effect after the `Centaur register` run on merge and needs no deploy, provided the
 deployed Lambda already parses `bot_messages` (it was introduced in commit `a04e95f`, which precedes

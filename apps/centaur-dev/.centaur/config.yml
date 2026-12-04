@@ -10,8 +10,6 @@ repository_instructions:
 provider: anthropic
 model: opus
 allowed_tools: "Bash,Read,Glob,Grep,Write,Edit,WebFetch,WebSearch"
-max_turns: 150
-max_budget_usd: 10
 persona: .centaur/persona.md
 prompts:
   next-task:

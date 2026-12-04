@@ -509,19 +509,23 @@ export async function finish(deps: FinishDeps) {
   if (!suspended) await clearReactionsOnce();
 }
 
-const BUDGET_SUBTYPE = "error_max_budget_usd";
+const LIMIT_NOTICES: Record<string, string> = {
+  error_max_budget_usd: "its spending limit (max_budget_usd)",
+  error_max_turns: "its turn limit (max_turns)",
+};
 
-/** Whether the agent's run ended on `--max-budget-usd`; an unreadable file is not. */
-async function hitBudget(executionFile: string | undefined) {
-  if (!executionFile) return false;
+/** The configured limit the agent's run ended on, if any; an unreadable file names none. */
+async function limitHit(executionFile: string | undefined) {
+  if (!executionFile) return undefined;
   try {
     const entries = JSON.parse(await readFile(executionFile, "utf8")) as {
       type?: string;
       subtype?: string;
     }[];
-    return entries.findLast((entry) => entry.type === "result")?.subtype === BUDGET_SUBTYPE;
+    const subtype = entries.findLast((entry) => entry.type === "result")?.subtype;
+    return LIMIT_NOTICES[subtype ?? ""];
   } catch {
-    return false;
+    return undefined;
   }
 }
 
@@ -546,9 +550,14 @@ function targetWithoutState(clientPayload: unknown, pullRequest: number | undefi
   return { mode: "comment", ...(pullRequest ? { pullRequest } : {}) };
 }
 
-const failureText = (target: NoticeTarget, hasState: boolean, runUrl: string, budget: boolean) => {
-  if (budget) {
-    return `That turn hit its spending limit (max_budget_usd) before it could reply. Details: ${runUrl}`;
+const failureText = (
+  target: NoticeTarget,
+  hasState: boolean,
+  runUrl: string,
+  limit: string | undefined,
+) => {
+  if (limit) {
+    return `That turn hit ${limit} before it could reply. Details: ${runUrl}`;
   }
   if (target.replied) {
     return `I replied, but could not finish recording that turn, so the next message may be answered again. Details: ${runUrl}`;
@@ -582,7 +591,7 @@ export async function notifyFailure(
     target,
     saved !== undefined,
     deps.runUrl,
-    await hitBudget(deps.executionFile),
+    await limitHit(deps.executionFile),
   );
   try {
     if (target.bot && target.threadId && target.mode !== "start-thread") {

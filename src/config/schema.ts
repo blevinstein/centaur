@@ -207,8 +207,8 @@ export const centaurConfigSchema = z
     model: modelId,
     fast_model: modelId.optional(),
     effort: effortLevel.optional(),
-    max_turns: z.number().int().min(1).max(200).default(30),
-    max_budget_usd: z.number().positive().max(1000).optional(),
+    max_turns: z.number().int().positive().optional(),
+    max_budget_usd: z.number().positive().optional(),
     allowed_tools: toolList,
     mcp_servers: z
       .record(z.string(), z.union([remoteServer, localServer]))

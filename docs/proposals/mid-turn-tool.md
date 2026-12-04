@@ -8,7 +8,7 @@ are defined in [workflows.md](../workflows.md) and [plan.md](../plan.md).
 ## Problem
 
 A turn speaks once: `finish` posts the structured `reply` after the agent exits. A turn can run
-for up to 30 minutes (`timeout-minutes` on the turn job) and 30 agent turns (`max_turns`), and the
+for up to 30 minutes (`timeout-minutes` on the turn job), and the
 person in the thread sees only the 👀 reaction meanwhile. Two needs follow:
 
 1. **Progress.** "Found the failing test, fixing it now" before a long build, so a person can tell a

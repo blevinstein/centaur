@@ -140,9 +140,7 @@ export const invalidConfigs: [name: string, text: string, path: string, message:
   ],
   ["zero max_turns", withExtra("max_turns: 0"), "max_turns", /./],
   ["fractional max_turns", withExtra("max_turns: 2.5"), "max_turns", /./],
-  ["excessive max_turns", withExtra("max_turns: 500"), "max_turns", /./],
   ["negative max_budget_usd", withExtra("max_budget_usd: -1"), "max_budget_usd", /./],
-  ["excessive max_budget_usd", withExtra("max_budget_usd: 5000"), "max_budget_usd", /./],
   [
     "a removed handle key",
     yamlOf({ platforms: "{slack: {handle: garden_bot}}" }),

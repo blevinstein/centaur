@@ -596,7 +596,7 @@ export function buildClaudeArgs(input: {
     ...(config.effort ? [`--effort ${shellArg(config.effort)}`] : []),
     `--allowedTools ${doubleQuote(tools)}`,
     ...(mode === "comment" || settings || input.branchCheckedOut ? [USER_SETTING_SOURCES] : []),
-    `--max-turns ${shellArg(String(config.max_turns))}`,
+    ...(config.max_turns ? [`--max-turns ${shellArg(String(config.max_turns))}`] : []),
     ...(config.max_budget_usd
       ? [`--max-budget-usd ${shellArg(String(config.max_budget_usd))}`]
       : []),

@@ -639,7 +639,7 @@ the repository top, which yields one guide.
    Last, it removes the 👀 reaction (`unreact`) from every message the turn processed, so a message
    that still shows 👀 is still being worked on. A turn that suspends for MCP approval does this
    before its suspend call, which leaves the waiting reaction on the message.
-5. On failure (a failed pull request step is not one: see above), `notify-failure` posts a generic notice with the run URL, or, when the agent stopped on `max_budget_usd` (result subtype `error_max_budget_usd` in the action's execution file under `RUNNER_TEMP`), a one-line spending-limit notice, then removes the 👀
+5. On failure (a failed pull request step is not one: see above), `notify-failure` posts a generic notice with the run URL, or, when the agent stopped on `max_budget_usd` or `max_turns` (result subtype `error_max_budget_usd` or `error_max_turns` in the action's execution file under `RUNNER_TEMP`), a one-line notice naming that limit, then removes the 👀
    reactions; the marker is not advanced, so the messages are retried on the next turn. When `finish` fails after posting the reply, it has recorded `replied` in the turn state and the notice says the reply was posted but not recorded. The marker write, the session save and the pull request link are warnings that do not fail the turn. The marker is written after delivery, never before, because a failed delivery behind an advanced marker would lose the reply; a failed marker write at worst answers the same messages again on the next turn.
 
 `prepare` records the turn state (bot, thread, mode, pull request and reply target, marker, session

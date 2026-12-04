@@ -29,7 +29,6 @@ describe("parseCentaurConfig", () => {
       config: {
         bot: "garden",
         platforms: { telegram: { respond_to: "mention", bot_messages: "ignore" } },
-        max_turns: 30,
         context: { default: "transcript", scheduled: "fresh", transcript_max_chars: 100000 },
         provider: "anthropic",
         model: "sonnet",

@@ -260,8 +260,8 @@ rule above. A message authored by another bot (`author.isBot === true`) is dropp
 (`bot_messages: ignore`), so two bots in one chat can't answer each other. With `bot_messages:
 mention` it belongs to the bot only when it explicitly mentions it (`message.isMention`); a bot
 message in a thread the bot owns, or a DM from a bot, without that mention is still dropped. The
-trade-off: any bot that mentions it can trigger it, and there is no hop or loop cap, so the per-turn
-spend caps and the agent not re-mentioning the other bot are the only brakes against a loop.
+trade-off: any bot that mentions it can trigger it, and there is no hop or loop cap, so any configured
+per-turn caps and the agent not re-mentioning the other bot are the only brakes against a loop.
 Slack sets `isBot` for any message carrying a `bot_id`, including another app's. Telegram sets it
 from `from.is_bot` (`"unknown"` for sender-chat and chat-only authors), but the Bot API normally
 does not deliver other bots' messages to a bot, so the setting is mostly inert there.

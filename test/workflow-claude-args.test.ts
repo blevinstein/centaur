@@ -88,7 +88,6 @@ describe("buildClaudeArgs", () => {
     expect(tokens.filter((token) => typeof token === "string" && token.startsWith("--"))).toEqual([
       "--model",
       "--allowedTools",
-      "--max-turns",
       "--json-schema",
     ]);
   });

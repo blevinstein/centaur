@@ -39,8 +39,6 @@ context:
 provider: anthropic
 model: sonnet
 effort: medium
-max_turns: 30
-max_budget_usd: 1.0
 allowed_tools: "Read,Edit,Write,Glob,Grep,WebFetch,WebSearch,mcp__linear__*"
 mcp_servers:
   linear:
@@ -75,8 +73,8 @@ prompts:
 | `model` | yes | | Model passed to the agent (`--model`). A model id or alias (`sonnet`, `claude-opus-4-1`), an OpenRouter preset (`@preset/<slug>`) or a latest-resolution alias (`~anthropic/claude-sonnet-latest[1m]`); it starts with a letter, digit, `@` or `~`, never `-`, so it cannot become a CLI flag. Always set explicitly; the CLI default is never relied on. |
 | `fast_model` | no | | Model for Claude Code's auxiliary side-calls (set as `ANTHROPIC_DEFAULT_HAIKU_MODEL`), same format as `model`. Unset, those calls go to the provider's Haiku model, which an OpenRouter or zero-data-retention bot may not want; set it to a model the provider serves. |
 | `effort` | no | | Reasoning effort: `low`, `medium`, `high`, `xhigh` or `max` (`--effort`); unset uses the CLI's default. |
-| `max_turns` | no | `30` | Agentic turn cap per run (`--max-turns`), an integer from 1 to 200. |
-| `max_budget_usd` | no | | Spend cap per run (`--max-budget-usd`), above 0 and at most 1000. A run that hits it ends without a structured reply, so the turn fails with a notice that it hit its spending limit, and is retried with the next message. |
+| `max_turns` | no | | Agentic turn cap per run (`--max-turns`), a positive integer; unset means no cap. A run that hits it fails the same way as one that hits `max_budget_usd`, with a notice naming the turn limit. |
+| `max_budget_usd` | no | | Spend cap per run (`--max-budget-usd`), above 0; unset means no cap. A run that hits it ends without a structured reply, so the turn fails with a notice that it hit its spending limit, and is retried with the next message. |
 | `allowed_tools` | yes | | Tool allowlist: a comma-separated string or a YAML list. |
 | `mcp_servers` | no | `{}` | Additional MCP servers by name (see below). |
 | `persona` | no | `.centaur/persona.md` | Repo-relative path to the persona file. |
@@ -102,7 +100,7 @@ parser only checks the shape; a destination name is resolved when the run starts
 | Key | Default | Meaning |
 |---|---|---|
 | `respond_to` | `mention` | Which messages the bot answers: `mention` (mentions, DMs, topics it created, and on Slack the rest of a thread it was mentioned in) or `all` (every message from an approved sender in any approved chat of the bot on that platform). Messages authored by bots are governed by `bot_messages`, and the bot's own messages are never answered. See [plan.md](plan.md#routing-in-a-shared-telegram-group). |
-| `bot_messages` | `ignore` | Whether messages authored by other bots are answered. `ignore` drops every bot-authored message, so two bots in one chat cannot answer each other. `mention` answers a bot-authored message only when it explicitly mentions this bot (DMs and threads the bot owns do not count without the mention); it applies under both `respond_to` modes. The bot's own messages are never answered. Any bot that mentions this one can trigger it, and there is no hop or loop cap: the per-turn spend caps (see [Cost controls](#tuning-cost)) and the agent not re-mentioning the other bot are the only brakes, so two bots that keep mentioning each other will loop. The sender approval check still applies to the other bot. On Telegram the Bot API does not normally deliver other bots' messages to a bot, so the setting has little effect there. |
+| `bot_messages` | `ignore` | Whether messages authored by other bots are answered. `ignore` drops every bot-authored message, so two bots in one chat cannot answer each other. `mention` answers a bot-authored message only when it explicitly mentions this bot (DMs and threads the bot owns do not count without the mention); it applies under both `respond_to` modes. The bot's own messages are never answered. Any bot that mentions this one can trigger it, and there is no hop or loop cap: any configured per-turn caps (see [Cost controls](#tuning-cost)) and the agent not re-mentioning the other bot are the only brakes, so two bots that keep mentioning each other will loop. The sender approval check still applies to the other bot. On Telegram the Bot API does not normally deliver other bots' messages to a bot, so the setting has little effect there. |
 
 The bot's own names need no setting: the receiver reads the bot's username and display name from the
 platform, sends them in the dispatch payload, and a chat turn's prompt has a `# Who you are` section
@@ -201,18 +199,20 @@ mechanics.
 ## Tuning cost
 
 Each turn is one `claude` run, so cost scales with model price, reasoning, and number of tool turns.
+No turn or spend cap applies unless the config sets one: only the job's `timeout-minutes` bounds a
+run, so set a spend limit on the Anthropic or OpenRouter key.
 
 | Field | Mechanism |
 |---|---|
 | `model` | A smaller model costs less per token. |
 | `effort` | Lower effort spends fewer reasoning tokens per turn. |
-| `max_turns` | Bounds the number of tool-use round trips, and so the worst-case run. |
-| `max_budget_usd` | Hard cap on spend per run. |
+| `max_turns` | Optional bound on the number of tool-use round trips. |
+| `max_budget_usd` | Optional cap on spend per run. |
 | `allowed_tools` | Fewer tools mean a smaller prompt and fewer ways to wander. |
 | `context.default` | `fresh` sends only pending messages; `transcript` re-sends the thread each turn; `resume` reuses a saved session. |
 | `mcp_servers` | Each server adds its tool list to every turn's prompt; allow only the tools needed (`mcp__<name>__<tool>`). |
 | `platforms.<p>.respond_to` | `all` runs a turn for every message from an approved sender, even ones the agent then ignores. |
-| `platforms.<p>.bot_messages` | `mention` lets other bots trigger turns (and their spend) by mentioning the bot; only the caps above bound a loop. |
+| `platforms.<p>.bot_messages` | `mention` lets other bots trigger turns (and their spend) by mentioning the bot; nothing bounds a loop except these optional caps and the provider's spend limit. |
 
 ### Non-Claude models and OpenRouter
 

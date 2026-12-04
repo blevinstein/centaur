@@ -36,8 +36,6 @@ repository_instructions:
 provider: anthropic
 model: opus
 allowed_tools: "Bash,Read,Glob,Grep,Write,Edit,WebFetch,WebSearch"
-max_turns: 150
-max_budget_usd: 10
 persona: .centaur/persona.md
 prompts:
   next-task:
@@ -50,7 +48,7 @@ prompts:
   it opened ("fix the lint error") instead of opening another.
 - No `mcp_servers`, so no MCP secrets are in the agent's environment. GitHub reads go through `gh`
   and the job token instead (see [Accepted risk](#accepted-risk)).
-- The model, turn cap and budget are starting values; the first real runs set them.
+- The model is a starting value. No turn or spend cap is set; the job timeout bounds a run.
 
 ### Instructions
 
@@ -119,7 +117,7 @@ conditions:
   token cannot land there. Merging deploys nothing: the Lambda changes only on `yarn deploy-prod`,
   and changes to the composite actions take effect on the next turn of every bot in this repository,
   which is why they need the same review as any other change.
-- **Spend caps.** `max_budget_usd` per turn and a spend limit on the Anthropic key.
+- **Spend caps.** a spend limit on the Anthropic key.
 
 ### Residual exposure
 
@@ -393,7 +391,7 @@ gets the exception above, and `docs/mcp.md` and `AGENTS.md` mention the shared s
    `centaur bot add`, merge slice 1 so `register` binds the bot, nudge the receiver, and approve only
    the maintainer's private chat.
 3. **First runs.** Ask for a small, known change (a `TODO.md` item with a clear test) and tune
-   `model`, `max_turns`, `max_budget_usd` and the timeout from the run.
+   `model` and the timeout from the run.
 4. **Scheduled `next-task`** (built). `centaur-dev-next-task.yml`; the destination is the `centaur-dev` Slack name, bound by slice 2 (approving the maintainer's chat, or `centaur destination set`). Do not enable it before slice 2.
 
 ## Test plan

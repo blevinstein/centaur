@@ -243,9 +243,8 @@ describe("prepare", () => {
 
     const plain = await setup([message("1", "hi")]);
     const defaults = (await prepare(plain.deps())).claude_args;
-    expect(defaults).toContain("--max-turns 30");
     expect(defaults).toContain("--model sonnet");
-    for (const flag of ["--effort", "--max-budget-usd"]) {
+    for (const flag of ["--effort", "--max-turns", "--max-budget-usd"]) {
       expect(defaults).not.toContain(flag);
     }
   });
@@ -988,12 +987,15 @@ describe("notifyFailure", () => {
     expect(aws.objects.size).toBe(0);
   });
 
-  it("says the turn hit its budget when the run stopped on max_budget_usd", async () => {
+  it.each([
+    ["error_max_budget_usd", "max_budget_usd"],
+    ["error_max_turns", "max_turns"],
+  ])("names the limit when the run stopped on %s", async (subtype, field) => {
     const { deps, aws, stateDir, executionFile, writeExecution } = await setup([
       message("1", "hi"),
     ]);
     await prepare(deps());
-    await writeExecution({ subtype: "error_max_budget_usd", is_error: true });
+    await writeExecution({ subtype, is_error: true });
     await notifyFailure({
       stateDir,
       executionFile,
@@ -1002,7 +1004,7 @@ describe("notifyFailure", () => {
     });
     expect(aws.requests.at(-2)).toMatchObject({
       operation: "post",
-      text: expect.stringMatching(/budget/),
+      text: expect.stringContaining(field),
     });
     expect(aws.requests.at(-2)).toMatchObject({ text: expect.not.stringMatching(/\n/) });
     expect(aws.requests.at(-1)).toMatchObject({ operation: "unreact", messageIds: ["1"] });
