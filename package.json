@@ -23,22 +23,22 @@
     "bundle:lambda": "esbuild src/lambda/handler.ts --bundle --platform=node --target=node24 --format=esm --outfile=dist/lambda/index.mjs --banner:js=\"import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);\""
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.8",
+    "@biomejs/biome": "2.6.9",
     "@chat-adapter/state-memory": "4.45.0",
     "@types/aws-lambda": "8.10.164",
-    "@types/node": "26.6.6",
+    "@types/node": "26.6.11",
     "@types/shell-quote": "1.7.5",
     "esbuild": "0.28.2",
     "shell-quote": "1.12.0",
     "typescript": "7.0.2",
-    "vite": "8.3.8",
-    "vitest": "5.1.1"
+    "vite": "8.4.0",
+    "vitest": "5.1.2"
   },
   "dependencies": {
-    "@aws-sdk/client-dynamodb": "3.1175.0",
-    "@aws-sdk/client-s3": "3.1175.0",
-    "@aws-sdk/client-ssm": "3.1175.0",
-    "@aws-sdk/lib-dynamodb": "3.1175.0",
+    "@aws-sdk/client-dynamodb": "3.1179.0",
+    "@aws-sdk/client-s3": "3.1179.0",
+    "@aws-sdk/client-ssm": "3.1179.0",
+    "@aws-sdk/lib-dynamodb": "3.1179.0",
     "@blevinstein/chat-state-dynamodb": "0.4.0",
     "@cedar-policy/cedar-wasm": "4.15.0",
     "@chat-adapter/slack": "4.45.0",
