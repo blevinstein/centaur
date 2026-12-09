@@ -776,13 +776,14 @@ export async function prepare(deps: PrepareDeps): Promise<PrepareOutputs> {
       ? threadBranchName(config.bot, threadKey(config.bot, turn.threadId))
       : runBranch(config.bot, deps.promptName ?? "new", deps.runId));
   const threadBranch =
-    turn.mode === "reply" && executionMode !== "direct" && deps.targets
+    turn.mode === "reply" && turn.threadId && executionMode !== "direct" && deps.targets
       ? await startFromThreadBranch(
           { ...deps.targets, bot: config.bot, poster: deps.poster },
           {
             workspace: deps.workspace,
             stateDir: deps.stateDir,
             branch,
+            threadKey: threadKey(config.bot, turn.threadId),
             configRoot: deps.configRoot,
           },
         )
@@ -803,7 +804,7 @@ export async function prepare(deps: PrepareDeps): Promise<PrepareOutputs> {
   return {
     skip: false,
     thread_id: turn.mode === "comment" ? "" : (turn.threadId ?? ""),
-    branch,
+    branch: threadBranch?.headRef ?? branch,
     thread_pull_request: threadBranch ? String(threadBranch.number) : "",
     config_root: threadBranch?.configRoot ?? "",
     base_url: PROVIDER_SETTINGS[config.provider].base_url ?? "",

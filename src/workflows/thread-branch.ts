@@ -1,10 +1,6 @@
 import { join } from "node:path";
 import { type Exec, execCommand } from "./aws.js";
-import {
-  type CandidateDeps,
-  findPullRequestOnBranch,
-  type ThreadPullRequest,
-} from "./pr-target.js";
+import { type CandidateDeps, findThreadPullRequest, type ThreadPullRequest } from "./pr-target.js";
 import { gitIn } from "./push.js";
 import { isValidHeadRef } from "./push-existing.js";
 
@@ -29,7 +25,7 @@ const TRUSTED_DIR = "trusted";
  * and a later `git push` extends it. The workspace's previous commit stays available as a detached
  * worktree under `stateDir`, which is where the config must keep coming from: the branch holds
  * content earlier turns wrote, which must not decide the agent's tools, persona or execution mode.
- * `branch` must come from the thread key, never the agent.
+ * `branch` must come from the thread key or the thread's accepted pull request, never the agent.
  */
 export async function checkoutBranch(options: ThreadBranchStart): Promise<string> {
   const { workspace, stateDir, branch, exec = execCommand } = options;
@@ -44,18 +40,21 @@ export async function checkoutBranch(options: ThreadBranchStart): Promise<string
 }
 
 /**
- * Starts the turn from the tip of the thread's own branch when it has an open pull request opened
- * by the workflow bot: the open pull request holds earlier turns' commits that the turn must see
- * and extend. Returns undefined, leaving the workspace on the default branch, when the branch has
- * no such pull request (none yet, merged or closed). A failed lookup, fetch or checkout throws
- * rather than start from a base that would drop those commits.
+ * Starts the turn from the tip of the thread's open pull request opened by the workflow bot (see
+ * `findThreadPullRequest`): it holds earlier turns' commits that the turn must see and extend.
+ * Returns undefined, leaving the workspace on the default branch, when the thread has no such pull
+ * request (none yet, merged or closed). A failed lookup, fetch or checkout throws rather than start
+ * from a base that would drop those commits.
  */
 export async function startFromThreadBranch(
   deps: CandidateDeps,
-  options: ThreadBranchStart,
+  options: ThreadBranchStart & { threadKey: string },
 ): Promise<ThreadBranchCheckout | undefined> {
-  const pullRequest = await findPullRequestOnBranch(deps, options.branch);
+  const pullRequest = await findThreadPullRequest(deps, {
+    branch: options.branch,
+    key: options.threadKey,
+  });
   if (!pullRequest) return undefined;
-  const configRoot = await checkoutBranch(options);
-  return { number: pullRequest.number, headRef: options.branch, configRoot };
+  const configRoot = await checkoutBranch({ ...options, branch: pullRequest.headRef });
+  return { number: pullRequest.number, headRef: pullRequest.headRef, configRoot };
 }

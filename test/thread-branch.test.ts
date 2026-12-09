@@ -5,22 +5,27 @@ import { exists } from "../src/workflows/config-file.js";
 import { pushExisting } from "../src/workflows/push-existing.js";
 import { checkoutBranch, startFromThreadBranch } from "../src/workflows/thread-branch.js";
 import { createClone, git } from "./helpers/git-fixtures.js";
-import { candidatePr, targetSetup } from "./helpers/pr-target-fixtures.js";
+import { candidatePr, THREAD_KEY, targetSetup } from "./helpers/pr-target-fixtures.js";
 
 const BRANCH = candidatePr(5).headRef;
+const OTHER_THREAD_BRANCH = `centaur/sprout-${THREAD_KEY}`;
 
-const setup = async (options: { open?: boolean; hostile?: boolean } = {}) => {
+const setup = async (options: { open?: boolean; hostile?: boolean; linked?: boolean } = {}) => {
   const clone = await createClone();
   await git(clone.work, "push", "origin", `HEAD:refs/heads/${BRANCH}`);
   await clone.advanceRemote("turn-one.md", "first turn\n", BRANCH);
   await git(clone.work, "switch", "--detach", "origin/main");
   const marker = options.hostile ? await clone.plantHostileConfig() : undefined;
-  const { candidateDeps } = targetSetup({ open: options.open === false ? [] : [candidatePr(5)] });
+  const { candidateDeps } = targetSetup({
+    open: options.open === false ? [] : [candidatePr(5)],
+    links: options.linked ? { 5: { found: true, bot: "sprout", threadKey: THREAD_KEY } } : {},
+  });
   const start = () =>
     startFromThreadBranch(candidateDeps, {
       workspace: clone.work,
       stateDir: clone.base,
-      branch: BRANCH,
+      branch: options.linked ? OTHER_THREAD_BRANCH : BRANCH,
+      threadKey: THREAD_KEY,
       configRoot: undefined,
     });
   return { ...clone, start, marker, candidateDeps };
@@ -38,6 +43,18 @@ describe("startFromThreadBranch", () => {
     expect((await git(work, "rev-parse", "--abbrev-ref", "@{upstream}")).trim()).toBe(
       `origin/${BRANCH}`,
     );
+  });
+
+  it("starts from the branch of a pull request linked to the thread on another branch", async () => {
+    const { work, start } = await setup({ linked: true });
+
+    await expect(start()).resolves.toEqual({
+      number: 5,
+      headRef: BRANCH,
+      configRoot: expect.any(String),
+    });
+    expect(await readFile(join(work, "turn-one.md"), "utf8")).toBe("first turn\n");
+    expect((await git(work, "branch", "--show-current")).trim()).toBe(BRANCH);
   });
 
   it("keeps the default branch's files as the config root", async () => {

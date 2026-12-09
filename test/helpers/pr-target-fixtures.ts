@@ -26,7 +26,7 @@ export const candidatePr = (
   ...overrides,
 });
 
-type Link = { found: false } | { found: true; bot: string } | Error;
+type Link = { found: false } | { found: true; bot: string; threadKey?: string } | Error;
 
 export function targetSetup(
   options: {

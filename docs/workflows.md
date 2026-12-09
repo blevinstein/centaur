@@ -574,8 +574,12 @@ the repository top, which yields one guide.
    For a chat reply (not `direct`, not a scheduled or `/new` turn) `prepare` then looks for an open
    pull request whose head is the thread's own branch `centaur/<bot>-<thread key>`, using the same
    validity check as the update targets below (open, this repository, opened by
-   `github-actions[bot]`, linked to this bot when the poster has a record). When there is one, it
-   fetches the branch and switches the workspace to it, tracking `origin`, so the agent starts from
+   `github-actions[bot]`, linked to this bot when the poster has a record). When there is none, it
+   takes instead an open pull request on another bot branch that the poster links to this thread:
+   a scheduled prompt or `/new` turn opens its pull request on a run branch
+   `centaur/<bot>-<label>-<run id>`, named before the thread existed, and replies in the thread it
+   starts must continue that pull request. When there is one, it
+   fetches its branch and switches the workspace to it, tracking `origin`, so the agent starts from
    the tip and sees earlier turns' commits, and outputs `thread_pull_request` (its number) and
    `config_root`. A turn with no such pull request (none yet, or merged or closed, whether or not the
    branch still exists) keeps the default-branch checkout; nothing is reused from a merged or closed
@@ -800,9 +804,11 @@ the first turn's commit and its push would replace it on the open pull request. 
 starts a turn from the branch tip whenever that branch has an open pull request (see
 [Agent turn](#agent-turn), step 1), and the turn's changes are added on top of it.
 
-- The target is deterministic: the branch is derived from the bot and thread key, the pull request
-  comes from GitHub's list and `checkCandidate`, and nothing comes from the agent's output.
-  `prepare` outputs `thread_pull_request` (number, or empty), `branch` and `config_root`; the
+- The target is deterministic: the branch is derived from the bot and thread key (or is the head of
+  the pull request the poster links to the thread), the pull request comes from GitHub's list and
+  `checkCandidate`, and nothing comes from the agent's output.
+  `prepare` outputs `thread_pull_request` (number, or empty), `branch` (that pull request's head
+  when there is one) and `config_root`; the
   action passes the first two to `plan-pr` and `push-existing` as `THREAD_PULL_REQUEST` and
   `THREAD_BRANCH`.
 - `plan-pr` plans that pull request (`existing`, `number` = the thread's, `head_ref` = the branch)

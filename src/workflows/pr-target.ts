@@ -114,14 +114,22 @@ export async function checkCandidate(
   deps: CandidateDeps,
   pullRequest: CandidatePullRequest,
 ): Promise<Rejection | undefined> {
-  if (pullRequest.state !== "open") return "not_open";
+  return (await assessCandidate(deps, pullRequest)).rejection;
+}
+
+/** `checkCandidate`'s verdict, plus the key of the thread the poster links an accepted one to. */
+async function assessCandidate(
+  deps: CandidateDeps,
+  pullRequest: CandidatePullRequest,
+): Promise<{ rejection: Rejection } | { rejection: undefined; threadKey: string | undefined }> {
+  if (pullRequest.state !== "open") return { rejection: "not_open" };
   if (
     pullRequest.headRepository !== pullRequest.baseRepository ||
     pullRequest.baseRepository !== deps.repository ||
     !isThreadBranch(deps.bot, pullRequest.headRef) ||
     pullRequest.author !== WORKFLOW_BOT_LOGIN
   ) {
-    return "not_candidate";
+    return { rejection: "not_candidate" };
   }
   try {
     const token = await deps.fetchToken();
@@ -131,9 +139,11 @@ export async function checkCandidate(
       token,
       pullRequest: pullRequest.number,
     });
-    return linked.found && linked.bot !== deps.bot ? "not_allowed" : undefined;
+    if (!linked.found) return { rejection: undefined, threadKey: undefined };
+    if (linked.bot !== deps.bot) return { rejection: "not_allowed" };
+    return { rejection: undefined, threadKey: linked.threadKey };
   } catch {
-    return "lookup_failed";
+    return { rejection: "lookup_failed" };
   }
 }
 
@@ -142,23 +152,30 @@ const byRecency = (a: CandidatePullRequest, b: CandidatePullRequest) =>
   Date.parse(b.updatedAt) - Date.parse(a.updatedAt) || b.number - a.number;
 
 /**
- * The open pull request on `branch` that `checkCandidate` accepts, newest first, or undefined when
- * there is none. A failed poster lookup throws: the caller must not mistake it for "no pull request".
+ * The thread's open pull request that `checkCandidate` accepts, newest first, or undefined when
+ * there is none: the one on the thread's own `branch`, else one the poster links to the thread.
+ * The link covers a thread that a scheduled prompt or `/new` turn started, whose pull request is on
+ * the run branch named before the thread existed. A failed poster lookup throws: the caller must
+ * not mistake it for "no pull request".
  */
-export async function findPullRequestOnBranch(
+export async function findThreadPullRequest(
   deps: CandidateDeps,
-  branch: string,
+  thread: { branch: string; key: string },
 ): Promise<CandidatePullRequest | undefined> {
   const shared = { ...deps, fetchToken: once(deps.fetchToken) };
-  const onBranch = (await deps.github.listOpenPullRequests(deps.repository)).filter(
-    (pullRequest) => pullRequest.headRef === branch,
-  );
-  for (const pullRequest of onBranch.toSorted(byRecency)) {
-    const rejection = await checkCandidate(shared, pullRequest);
-    if (rejection === "lookup_failed") {
-      throw new Error(`could not verify pull request #${pullRequest.number} on ${branch}`);
+  const open = (await deps.github.listOpenPullRequests(deps.repository)).toSorted(byRecency);
+  const accepted = async (pullRequest: CandidatePullRequest, mustBeLinked: boolean) => {
+    const assessed = await assessCandidate(shared, pullRequest);
+    if (assessed.rejection === "lookup_failed") {
+      throw new Error(`could not verify pull request #${pullRequest.number}`);
     }
-    if (rejection === undefined) return pullRequest;
+    return assessed.rejection === undefined && (!mustBeLinked || assessed.threadKey === thread.key);
+  };
+  for (const pullRequest of open.filter((pr) => pr.headRef === thread.branch)) {
+    if (await accepted(pullRequest, false)) return pullRequest;
+  }
+  for (const pullRequest of open.filter((pr) => pr.headRef !== thread.branch)) {
+    if (await accepted(pullRequest, true)) return pullRequest;
   }
   return undefined;
 }

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { runBranch } from "../src/workflows/branch-name.js";
 import {
   checkCandidate,
-  findPullRequestOnBranch,
+  findThreadPullRequest,
   listCandidates,
   MAX_CANDIDATES,
   planForTurn,
@@ -152,19 +152,44 @@ describe("listCandidates", () => {
   });
 });
 
-describe("findPullRequestOnBranch", () => {
-  const branch = candidatePr(5).headRef;
+describe("findThreadPullRequest", () => {
+  const thread = { branch: candidatePr(5).headRef, key: THREAD_KEY };
+  const runBranchPr = (number: number) =>
+    candidatePr(number, { headRef: runBranch("sprout", "weekly", String(number)) });
+  const linkedTo = (threadKey: string) => ({ found: true as const, bot: "sprout", threadKey });
 
   it("finds the newest accepted open pull request on the branch", async () => {
     const { candidateDeps } = targetSetup({
       open: [
         candidatePr(5),
-        candidatePr(6, { headRef: branch, updatedAt: "2026-12-01T00:00:00Z" }),
+        candidatePr(6, { headRef: thread.branch, updatedAt: "2026-12-01T00:00:00Z" }),
       ],
     });
 
-    await expect(findPullRequestOnBranch(candidateDeps, branch)).resolves.toMatchObject({
+    await expect(findThreadPullRequest(candidateDeps, thread)).resolves.toMatchObject({
       number: 6,
+    });
+  });
+
+  it("falls back to a pull request on another branch that is linked to the thread", async () => {
+    const { candidateDeps } = targetSetup({
+      open: [runBranchPr(41), runBranchPr(42)],
+      links: { 41: linkedTo("other-thread"), 42: linkedTo(THREAD_KEY) },
+    });
+
+    await expect(findThreadPullRequest(candidateDeps, thread)).resolves.toMatchObject({
+      number: 42,
+    });
+  });
+
+  it("prefers the pull request on the thread branch over a linked one", async () => {
+    const { candidateDeps } = targetSetup({
+      open: [candidatePr(5), runBranchPr(42)],
+      links: { 42: linkedTo(THREAD_KEY) },
+    });
+
+    await expect(findThreadPullRequest(candidateDeps, thread)).resolves.toMatchObject({
+      number: 5,
     });
   });
 
@@ -172,21 +197,30 @@ describe("findPullRequestOnBranch", () => {
     ["no pull request is open on it", []],
     ["the pull request is from a fork", [candidatePr(5, { headRepository: "fork/sprout" })]],
     ["a person opened the pull request", [candidatePr(5, { author: "sam" })]],
-    ["it belongs to another branch", [candidatePr(6)]],
+    ["it belongs to another branch with no link", [candidatePr(6)]],
   ])("returns nothing when %s", async (_name, open) => {
     const { candidateDeps } = targetSetup({ open });
 
-    await expect(findPullRequestOnBranch(candidateDeps, branch)).resolves.toBeUndefined();
+    await expect(findThreadPullRequest(candidateDeps, thread)).resolves.toBeUndefined();
+  });
+
+  it("ignores a linked pull request that a person opened", async () => {
+    const { candidateDeps } = targetSetup({
+      open: [candidatePr(42, { headRef: "centaur/sprout-weekly-42", author: "sam" })],
+      links: { 42: linkedTo(THREAD_KEY) },
+    });
+
+    await expect(findThreadPullRequest(candidateDeps, thread)).resolves.toBeUndefined();
   });
 
   it("fails loudly when the poster lookup or the GitHub listing fails", async () => {
     const poster = targetSetup({ open: [candidatePr(5)], links: { 5: new Error("poster down") } });
-    await expect(findPullRequestOnBranch(poster.candidateDeps, branch)).rejects.toThrow(
+    await expect(findThreadPullRequest(poster.candidateDeps, thread)).rejects.toThrow(
       "could not verify pull request #5",
     );
 
     const github = targetSetup({ listFails: true });
-    await expect(findPullRequestOnBranch(github.candidateDeps, branch)).rejects.toThrow();
+    await expect(findThreadPullRequest(github.candidateDeps, thread)).rejects.toThrow();
   });
 });
 
