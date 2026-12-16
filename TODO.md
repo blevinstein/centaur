@@ -58,6 +58,9 @@ for detailed tracking.
       maintainer's broad IAM user (a CloudFormation change, validated with `yarn lint:cfn`).
       Merged as `InspectionRole` in `infra/centaur.yml` (dca2d8e, see `docs/deploy.md`) and deployed
       (2026-11-26). Callers also need `sts:AssumeRole` on it.
+- [ ] **[HUMAN APPROVAL]** Keep each turn's prompt, thinking and tool results for later turns of the
+      thread: per-turn records in the session bucket, agent-written notes, and `read_turn` tools.
+      Proposal and open decisions: [docs/proposals/turn-context.md](docs/proposals/turn-context.md).
 
 ## Backlog
 
